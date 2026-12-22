@@ -124,6 +124,7 @@ fun SettingsScreen(
         onOpenAccessSettings = { openNotificationAccessSettings(context) },
         onLimitChange = viewModel::setCategoryLimit,
         modifier = modifier,
+        dataSection = { BackupSection() },
     )
 }
 
@@ -136,6 +137,7 @@ internal fun SettingsContent(
     onOpenAccessSettings: () -> Unit,
     onLimitChange: (String, String) -> Unit,
     modifier: Modifier = Modifier,
+    dataSection: @Composable () -> Unit = {},
 ) {
     val colors = TallyTheme.colors
     Column(
@@ -197,11 +199,7 @@ internal fun SettingsContent(
             }
         }
 
-        TText(
-            text = "Export and biometric lock arrive in later milestones.",
-            style = TallyTheme.typography.caption,
-            color = colors.textDim,
-        )
+        dataSection()
     }
 }
 

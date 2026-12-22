@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.tally.data.db.ALL_MIGRATIONS
 import com.tally.data.db.TallyDatabase
+import com.tally.data.db.dao.BackupDao
 import com.tally.data.db.dao.CategoryDao
 import com.tally.data.db.dao.TransactionDao
 import dagger.Module
@@ -31,4 +32,7 @@ object DatabaseModule {
 
     @Provides
     fun categoryDao(database: TallyDatabase): CategoryDao = database.categoryDao()
+
+    @Provides
+    fun backupDao(database: TallyDatabase): BackupDao = database.backupDao()
 }
