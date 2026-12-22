@@ -10,11 +10,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import com.tally.ui.theme.TallyTheme
 
 /**
  * The primary action atom: a filled, pill-shaped button in the active jewel
- * accent. Sized to the constitution's 44 dp minimum hit target, with a ripple
+ * accent. It is 54 dp tall, above the 44 dp minimum hit target, with a ripple
  * and the `Button` role for accessibility. Disabled state drops to the `bg3`
  * surface with dimmed text.
  *
@@ -30,17 +31,17 @@ fun TButton(
 ) {
     val colors = TallyTheme.colors
     val background = if (enabled) colors.accent else colors.bg3
-    val foreground = if (enabled) colors.onAccent else colors.textDim
+    val foreground = if (enabled) colors.onAccent else colors.textLo
     Box(
         modifier =
             modifier
-                .heightIn(min = TallyTheme.spacing.minTouchTarget)
+                .heightIn(min = 54.dp)
                 .clip(TallyTheme.shapes.pill)
                 .background(background)
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 .padding(horizontal = TallyTheme.spacing.xl, vertical = TallyTheme.spacing.md),
         contentAlignment = Alignment.Center,
     ) {
-        TText(text = text, style = TallyTheme.typography.label, color = foreground)
+        TText(text = text, style = TallyTheme.typography.button, color = foreground)
     }
 }

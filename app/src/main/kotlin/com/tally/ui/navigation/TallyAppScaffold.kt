@@ -28,10 +28,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.tally.ui.components.TBarItem
 import com.tally.ui.components.TBottomBar
+import com.tally.ui.screens.accounts.AccountsScreen
 import com.tally.ui.screens.add.AddSheet
 import com.tally.ui.screens.home.HomeScreen
-import com.tally.ui.screens.insights.InsightsScreen
-import com.tally.ui.screens.reports.ReportsScreen
+import com.tally.ui.screens.report.ReportScreen
 import com.tally.ui.screens.settings.SettingsScreen
 import com.tally.ui.screens.transactions.TransactionsScreen
 import com.tally.ui.theme.LocalReduceMotion
@@ -40,13 +40,14 @@ import com.tally.ui.theme.TallyTheme
 import kotlinx.coroutines.launch
 
 /**
- * The app shell: a bottom bar of the five [topLevelDestinations], the type-safe
- * [NavHost], and the Add [ModalBottomSheet]. Tab clicks single-top and restore
+ * The app shell: a bottom bar of the four [topLevelDestinations], the type-safe
+ * [NavHost], and the payment [ModalBottomSheet]. Tab clicks single-top and restore
  * state so re-tapping a tab returns to where the user was.
  *
- * There is deliberately no global add button. The Transactions screen owns it
- * and asks this shell to open the sheet; Home and Transactions rows open the
- * same sheet to edit an entry.
+ * There is deliberately no global add button. The Activity screen owns it and
+ * asks this shell to open the sheet; rows on Home and Activity open the same
+ * sheet to show and change a payment. The bar hides on Settings, which has its
+ * own back button.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,6 +84,8 @@ fun TallyAppScaffold(
         }
     }
 
+    fun openSettings() = navController.navigate(Settings) { launchSingleTop = true }
+
     // A capture-notification tap deep-links here to edit that transaction.
     LaunchedEffect(openEditTransactionId) {
         if (openEditTransactionId != null) {
@@ -99,11 +102,13 @@ fun TallyAppScaffold(
     Scaffold(
         containerColor = colors.bg0,
         bottomBar = {
-            TBottomBar(
-                items = topLevelDestinations.map { TBarItem(it.label, it.icon) },
-                selectedIndex = selectedIndex,
-                onSelect = { openTab(topLevelDestinations[it].route) },
-            )
+            if (currentDestination?.hasRoute(Settings::class) != true) {
+                TBottomBar(
+                    items = topLevelDestinations.map { TBarItem(it.label, it.icon) },
+                    selectedIndex = selectedIndex,
+                    onSelect = { openTab(topLevelDestinations[it].route) },
+                )
+            }
         },
     ) { innerPadding ->
         NavHost(
@@ -127,7 +132,8 @@ fun TallyAppScaffold(
             composable<Home> {
                 HomeScreen(
                     onTransactionClick = { openSheet(it) },
-                    onOpenTransactions = { openTab(Transactions) },
+                    onOpenActivity = { openTab(Transactions) },
+                    onOpenSettings = ::openSettings,
                 )
             }
             composable<Transactions> {
@@ -136,9 +142,9 @@ fun TallyAppScaffold(
                     onAddClick = { openSheet(null) },
                 )
             }
-            composable<Insights> { InsightsScreen() }
-            composable<Reports> { ReportsScreen() }
-            composable<Settings> { SettingsScreen() }
+            composable<Accounts> { AccountsScreen(onOpenSettings = ::openSettings) }
+            composable<Report> { ReportScreen() }
+            composable<Settings> { SettingsScreen(onBack = { navController.popBackStack() }) }
         }
     }
 

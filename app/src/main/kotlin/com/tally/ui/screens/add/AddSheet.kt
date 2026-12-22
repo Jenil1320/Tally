@@ -6,33 +6,27 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -45,25 +39,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.tally.domain.model.Category
 import com.tally.ui.components.TButton
-import com.tally.ui.components.TCard
-import com.tally.ui.components.TCatChip
+import com.tally.ui.components.TCatDot
 import com.tally.ui.components.TKeypad
-import com.tally.ui.components.TKicker
 import com.tally.ui.components.TNum
 import com.tally.ui.components.TNumSize
 import com.tally.ui.components.TText
+import com.tally.ui.components.TTextField
 import com.tally.ui.components.categoryColor
+import com.tally.ui.model.label
 import com.tally.ui.theme.TallyMotion
 import com.tally.ui.theme.TallyTheme
 
@@ -84,10 +78,9 @@ internal data class AddActions(
 )
 
 /**
- * Add/Edit sheet. Opened fresh for a new entry or with [editingId] to edit.
- * Amount (keypad), merchant, auto-suggested category, optional note, and an
- * editable date. Choosing Eating out also asks for the user's share. Editing
- * reveals Duplicate and Delete.
+ * The payment sheet. With no [editingId] it adds a payment: the keypad is ready
+ * and the category follows the merchant. With one it shows that payment, and
+ * tapping any line changes it. Choosing Eating out also asks for the user's share.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,12 +90,22 @@ fun AddSheet(
     modifier: Modifier = Modifier,
     viewModel: AddViewModel = hiltViewModel(),
 ) {
-    LaunchedEffect(Unit) { viewModel.start(editingId) }
+    LaunchedEffect(Unit) { viewModel.start(editingId, onMissing = onDismiss) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showDatePicker by remember { mutableStateOf(false) }
 
+    // Show a saved payment only once it is loaded, and keep it on screen while the
+    // sheet slides away, so the empty form never flashes in its place.
+    var shown by remember { mutableStateOf<AddUiState?>(null) }
+    LaunchedEffect(state) { if (state.editingId == editingId) shown = state }
+    val current = if (state.editingId == editingId) state else shown
+    if (current == null) {
+        Spacer(modifier = Modifier.fillMaxWidth().height(LOADING_HEIGHT))
+        return
+    }
+
     AddSheetContent(
-        state = state,
+        state = current,
         actions =
             AddActions(
                 onMerchantChange = viewModel::onMerchantChange,
@@ -140,14 +143,31 @@ fun AddSheet(
     }
 }
 
+/** Which control is open under the rows. Only one at a time, so the sheet stays short. */
+private enum class OpenControl { None, Keypad, Categories }
+
 @Composable
 internal fun AddSheetContent(
     state: AddUiState,
     actions: AddActions,
     modifier: Modifier = Modifier,
 ) {
-    var noteOpen by remember { mutableStateOf(false) }
-    val showNote = noteOpen || state.note.isNotEmpty()
+    var open by remember(state.isEditing) {
+        mutableStateOf(if (state.isEditing) OpenControl.None else OpenControl.Keypad)
+    }
+    val focus = LocalFocusManager.current
+
+    // The keypad and the on-screen keyboard never show together.
+    fun show(control: OpenControl) {
+        focus.clearFocus()
+        open = control
+    }
+
+    fun type(field: AmountField) {
+        actions.onFieldSelected(field)
+        show(OpenControl.Keypad)
+    }
+    val closeOnFocus = Modifier.onFocusChanged { if (it.isFocused) open = OpenControl.None }
 
     Column(
         modifier =
@@ -155,335 +175,293 @@ internal fun AddSheetContent(
                 .fillMaxWidth()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = TallyTheme.spacing.lg)
                 .padding(bottom = TallyTheme.spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(TallyTheme.spacing.md),
     ) {
-        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            TKicker(if (state.isEditing) "Edit transaction" else "New transaction")
-            TText(text = "Spend", style = TallyTheme.typography.title, modifier = Modifier.padding(top = 2.dp))
-        }
+        SheetTitle(state = state, onMerchantChange = actions.onMerchantChange, fieldModifier = closeOnFocus)
+        AmountBlock(state = state, onClick = { type(AmountField.Total) })
 
-        AmountBlock(state = state, onFieldSelected = actions.onFieldSelected)
-
-        WhereCard(
-            state = state,
-            showNote = showNote,
-            onToggleNote = { noteOpen = !noteOpen },
-            onMerchantChange = actions.onMerchantChange,
-            onNoteChange = actions.onNoteChange,
-        )
-
-        TKicker("Category", modifier = Modifier.padding(horizontal = 4.dp))
-        CategoryTiles(
-            categories = state.categories,
-            selectedId = state.selectedCategoryId,
-            onSelect = actions.onCategorySelected,
-        )
-
-        AnimatedVisibility(
-            visible = state.asksForShare,
-            enter = expandVertically(TallyMotion.standard()) + fadeIn(TallyMotion.standard()),
-            exit = shrinkVertically(TallyMotion.standard()) + fadeOut(TallyMotion.standard()),
-        ) {
-            ShareCard(state = state, onChoice = actions.onShareChoice, onFieldSelected = actions.onFieldSelected)
-        }
-
-        DateRow(label = state.occurredAtLabel, onClick = actions.onDateClick)
-
-        TKeypad(
-            onDigit = actions.onDigit,
-            onDoubleZero = actions.onDoubleZero,
-            onBackspace = actions.onBackspace,
-        )
-
-        TButton(
-            text = if (state.isEditing) "Save changes" else "Save",
-            onClick = actions.onSave,
-            enabled = state.canSave,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        if (state.isEditing) {
-            val colors = TallyTheme.colors
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                TextAction(label = "Duplicate", color = colors.textMid, onClick = actions.onDuplicate)
-                TextAction(label = "Delete", color = colors.danger, onClick = actions.onDelete)
+        if (!state.isEditing) {
+            FieldRow(label = "Where") {
+                TTextField(
+                    value = state.merchant,
+                    onValueChange = actions.onMerchantChange,
+                    label = "Where",
+                    placeholder = "Shop or person",
+                    alignEnd = true,
+                    modifier = closeOnFocus.fillMaxWidth(),
+                )
             }
         }
+        CategoryRow(state = state, onClick = { show(if (open == OpenControl.Categories) OpenControl.None else OpenControl.Categories) })
+        Reveal(visible = open == OpenControl.Categories) {
+            CategoryChoices(
+                state = state,
+                onSelect = {
+                    actions.onCategorySelected(it)
+                    show(if (state.isEditing) OpenControl.None else OpenControl.Keypad)
+                },
+            )
+        }
+        Reveal(visible = state.asksForShare) {
+            ShareRows(
+                state = state,
+                onChoice = {
+                    actions.onShareChoice(it)
+                    if (it == ShareChoice.Custom) show(OpenControl.Keypad)
+                },
+                onType = { type(AmountField.Share) },
+            )
+        }
+        FieldRow(label = "When", onClick = actions.onDateClick, onClickLabel = "Change the date") { FieldValue(state.occurredAtLabel) }
+        if (state.isEditing) FieldRow(label = "Recorded by") { FieldValue(state.source.label) }
+        FieldRow(label = "Note") {
+            TTextField(
+                value = state.note,
+                onValueChange = actions.onNoteChange,
+                label = "Note",
+                placeholder = "Add a note",
+                alignEnd = true,
+                modifier = closeOnFocus.fillMaxWidth(),
+            )
+        }
+
+        Reveal(visible = open == OpenControl.Keypad) {
+            TKeypad(
+                onDigit = actions.onDigit,
+                onDoubleZero = actions.onDoubleZero,
+                onBackspace = actions.onBackspace,
+                modifier = Modifier.padding(horizontal = TallyTheme.spacing.screenPadding).padding(top = TallyTheme.spacing.md),
+            )
+        }
+        SheetActions(state = state, actions = actions)
     }
 }
 
-/**
- * The big figure. For an Eating out entry the figure is the amount paid, and
- * tapping it points the keypad back at the total after typing a custom share.
- */
+/** A new payment has a plain title. A saved one is titled with its merchant, which can be changed in place. */
+@Composable
+private fun SheetTitle(
+    state: AddUiState,
+    onMerchantChange: (String) -> Unit,
+    fieldModifier: Modifier,
+) {
+    val margin = Modifier.padding(horizontal = TallyTheme.spacing.screenPadding)
+    if (state.isEditing) {
+        TTextField(
+            value = state.merchant,
+            onValueChange = onMerchantChange,
+            label = "Where",
+            placeholder = "Shop or person",
+            style = TallyTheme.typography.headline,
+            modifier = margin.then(fieldModifier).fillMaxWidth(),
+        )
+    } else {
+        TText(text = "New payment", style = TallyTheme.typography.headline, modifier = margin.semantics { heading() })
+    }
+}
+
+/** The amount paid. Tapping it opens the keypad and points it at the total. */
 @Composable
 private fun AmountBlock(
     state: AddUiState,
-    onFieldSelected: (AmountField) -> Unit,
+    onClick: () -> Unit,
 ) {
     val colors = TallyTheme.colors
-    val shareActive = state.asksForShare && state.activeField == AmountField.Share
-    val amountColor =
-        when {
-            shareActive -> colors.textMid
-            state.amountPence == 0L -> colors.textDim
-            else -> colors.textHi
-        }
+    val typingShare = state.asksForShare && state.activeField == AmountField.Share
     Column(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .clickable(
-                    enabled = state.asksForShare,
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     role = Role.Button,
-                    onClickLabel = "Type the amount paid",
-                    onClick = { onFieldSelected(AmountField.Total) },
+                    onClickLabel = "Change the amount",
+                    onClick = onClick,
                 )
-                .padding(vertical = TallyTheme.spacing.sm),
-        horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(horizontal = TallyTheme.spacing.screenPadding)
+                .padding(top = TallyTheme.spacing.sm, bottom = TallyTheme.spacing.lg),
     ) {
-        TKicker(if (state.asksForShare) "You paid" else "You spent")
         TNum(
             amount = state.amount,
             size = TNumSize.Hero,
-            color = amountColor,
-            modifier = Modifier.padding(top = 6.dp),
+            color = if (state.amountPence == 0L || typingShare) colors.textLo else colors.textHi,
         )
         state.originalLabel?.let { label ->
             TText(
                 text = label,
                 style = TallyTheme.typography.numericSmall,
                 color = colors.textLo,
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.padding(top = TallyTheme.spacing.xs),
             )
         }
     }
 }
 
 @Composable
-private fun WhereCard(
+private fun CategoryRow(
     state: AddUiState,
-    showNote: Boolean,
-    onToggleNote: () -> Unit,
-    onMerchantChange: (String) -> Unit,
-    onNoteChange: (String) -> Unit,
-) {
-    val colors = TallyTheme.colors
-    TCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                TKicker("Where")
-                InlineField(
-                    value = state.merchant,
-                    onValueChange = onMerchantChange,
-                    placeholder = "Merchant",
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-            TText(
-                text = if (showNote && state.note.isEmpty()) "Hide note" else "+ note",
-                style = TallyTheme.typography.numericSmall,
-                color = colors.accent,
-                modifier =
-                    Modifier
-                        .clip(TallyTheme.shapes.small)
-                        .clickable(role = Role.Button, onClick = onToggleNote)
-                        .padding(horizontal = 8.dp, vertical = 12.dp),
-            )
-        }
-        AnimatedVisibility(
-            visible = showNote,
-            enter = expandVertically(TallyMotion.standard()) + fadeIn(TallyMotion.standard()),
-            exit = shrinkVertically(TallyMotion.standard()) + fadeOut(TallyMotion.standard()),
-        ) {
-            Column {
-                Box(modifier = Modifier.padding(vertical = 10.dp).fillMaxWidth().height(1.dp).background(colors.lineSoft))
-                InlineField(
-                    value = state.note,
-                    onValueChange = onNoteChange,
-                    placeholder = "Note (optional)",
-                )
-            }
-        }
-    }
-}
-
-/** A plain text field that sits inside a card: no fill, an accent cursor, a quiet placeholder. */
-@Composable
-private fun InlineField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    modifier: Modifier = Modifier,
-) {
-    val colors = TallyTheme.colors
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth(),
-        singleLine = true,
-        textStyle = TallyTheme.typography.bodyStrong.copy(color = colors.textHi),
-        cursorBrush = SolidColor(colors.accent),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-        decorationBox = { inner ->
-            Box(modifier = Modifier.height(22.dp)) {
-                if (value.isEmpty()) {
-                    TText(text = placeholder, style = TallyTheme.typography.bodyStrong, color = colors.textDim)
-                }
-                inner()
-            }
-        },
-    )
-}
-
-/** A scrolling row of category tiles. The chosen tile is tinted and scrolled into view. */
-@Composable
-private fun CategoryTiles(
-    categories: List<Category>,
-    selectedId: String?,
-    onSelect: (String) -> Unit,
-) {
-    val listState = rememberLazyListState()
-    LaunchedEffect(selectedId, categories.size) {
-        val index = categories.indexOfFirst { it.id == selectedId }
-        if (index >= 0 && listState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
-            listState.animateScrollToItem(index)
-        }
-    }
-    LazyRow(
-        state = listState,
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(TallyTheme.spacing.sm),
-    ) {
-        items(items = categories, key = { it.id }) { category ->
-            CategoryTile(category = category, selected = category.id == selectedId, onClick = { onSelect(category.id) })
-        }
-    }
-}
-
-@Composable
-private fun CategoryTile(
-    category: Category,
-    selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = TallyTheme.colors
-    val tint = categoryColor(category.colorIndex)
-    val shape = TallyTheme.shapes.card
-    Column(
-        modifier =
-            Modifier
-                .width(84.dp)
-                .clip(shape)
-                .background(if (selected) tint.copy(alpha = 0.16f) else colors.bg1)
-                .border(if (selected) 1.5.dp else 1.dp, if (selected) tint else colors.lineSoft, shape)
-                .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-                .padding(horizontal = 6.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        TCatChip(name = category.name, color = tint, size = 30.dp)
-        TText(
-            text = category.name,
-            style = TallyTheme.typography.caption,
-            color = if (selected) colors.textHi else colors.textMid,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-        )
+    val category = state.categories.firstOrNull { it.id == state.selectedCategoryId }
+    FieldRow(label = "Category", onClick = onClick, onClickLabel = "Change the category") {
+        TCatDot(color = categoryColor(category?.colorIndex))
+        FieldValue(category?.name ?: "Uncategorised")
     }
 }
 
-/**
- * "What was your share?" for an Eating out entry. Four quick choices, then the
- * resulting share beside the amount paid. Custom hands the keypad to the share.
- */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ShareCard(
+private fun CategoryChoices(
+    state: AddUiState,
+    onSelect: (String) -> Unit,
+) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = CHOICE_MARGIN).padding(bottom = TallyTheme.spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(TallyTheme.spacing.xs),
+    ) {
+        state.categories.forEach { category ->
+            Choice(
+                label = category.name,
+                selected = category.id == state.selectedCategoryId,
+                onClick = { onSelect(category.id) },
+                dot = categoryColor(category.colorIndex),
+            )
+        }
+    }
+}
+
+/** "What was your share?" for an Eating out payment: the share, then four quick ways to set it. */
+@Composable
+private fun ShareRows(
     state: AddUiState,
     onChoice: (ShareChoice) -> Unit,
-    onFieldSelected: (AmountField) -> Unit,
+    onType: () -> Unit,
+) {
+    val waiting = state.shareChoice == ShareChoice.Custom && state.customSharePence == null
+    Column {
+        FieldRow(label = "Your share", onClick = onType, onClickLabel = "Type your share") {
+            if (waiting) {
+                TText(text = "Type it below", style = TallyTheme.typography.bodyStrong, color = TallyTheme.colors.textLo)
+            } else {
+                TNum(amount = state.myShare ?: state.amount)
+            }
+        }
+        Row(modifier = Modifier.padding(horizontal = CHOICE_MARGIN).padding(bottom = TallyTheme.spacing.sm)) {
+            ShareChoice.entries.forEach { choice ->
+                Choice(label = choice.label, selected = state.shareChoice == choice, onClick = { onChoice(choice) })
+            }
+        }
+    }
+}
+
+/** Save, and for a saved payment the two quiet actions. Save shows only when there is something to save. */
+@Composable
+private fun SheetActions(
+    state: AddUiState,
+    actions: AddActions,
 ) {
     val colors = TallyTheme.colors
-    val shareActive = state.activeField == AmountField.Share
-    TCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
-        TKicker("Your share")
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(TallyTheme.spacing.sm),
-        ) {
-            ShareChoice.entries.forEach { choice ->
-                ChoicePill(
-                    label = choice.label,
-                    selected = state.shareChoice == choice,
-                    onClick = { onChoice(choice) },
-                    modifier = Modifier.weight(1f),
-                )
+    Column(modifier = Modifier.padding(horizontal = TallyTheme.spacing.screenPadding)) {
+        Reveal(visible = !state.isEditing || state.hasChanges) {
+            TButton(
+                text = if (state.isEditing) "Save changes" else "Save payment",
+                onClick = actions.onSave,
+                enabled = state.canSave,
+                modifier = Modifier.fillMaxWidth().padding(top = TallyTheme.spacing.lg),
+            )
+        }
+        if (state.isEditing) {
+            Row(modifier = Modifier.fillMaxWidth().padding(top = TallyTheme.spacing.lg)) {
+                SheetAction(label = "Duplicate", color = colors.textMid, onClick = actions.onDuplicate)
+                SheetAction(label = "Delete payment", color = colors.danger, onClick = actions.onDelete)
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            Column(
-                modifier =
-                    Modifier
-                        .clip(TallyTheme.shapes.small)
-                        .clickable(role = Role.Button, onClickLabel = "Type your share") {
-                            onFieldSelected(AmountField.Share)
-                        },
-            ) {
-                TKicker("Mine", color = if (shareActive) colors.accent else colors.textLo)
-                TNum(
-                    amount = state.myShare ?: state.amount,
-                    size = TNumSize.Title,
-                    color = if (shareActive) colors.accent else colors.textHi,
-                    modifier = Modifier.padding(top = 4.dp),
+    }
+}
+
+@Composable
+private fun RowScope.SheetAction(
+    label: String,
+    color: Color,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier =
+            Modifier
+                .weight(1f)
+                .clip(TallyTheme.shapes.pill)
+                .clickable(role = Role.Button, onClick = onClick)
+                .heightIn(min = 54.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        TText(text = label, style = TallyTheme.typography.bodyStrong, color = color)
+    }
+}
+
+/** One fact about the payment: a quiet name on the left, its value on the right. */
+@Composable
+private fun FieldRow(
+    label: String,
+    onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
+    value: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .then(
+                    if (onClick != null) {
+                        Modifier.clickable(
+                            role = Role.Button,
+                            onClickLabel = onClickLabel,
+                            onClick = onClick,
+                        )
+                    } else {
+                        Modifier
+                    },
                 )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                TKicker("Paid")
-                TNum(amount = state.amount, size = TNumSize.Medium, color = colors.textMid, modifier = Modifier.padding(top = 4.dp))
-            }
-        }
-        TText(
-            text =
-                if (state.shareChoice == ShareChoice.Custom && state.customSharePence == null) {
-                    "Type your share on the keypad."
-                } else {
-                    "Cash flow still counts the full amount paid."
-                },
-            style = TallyTheme.typography.caption,
-            color = colors.textLo,
-            modifier = Modifier.padding(top = 10.dp),
+                .heightIn(min = FIELD_HEIGHT)
+                .padding(horizontal = TallyTheme.spacing.screenPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        TText(text = label, color = TallyTheme.colors.textMid)
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+            content = value,
         )
     }
 }
 
 @Composable
-private fun ChoicePill(
+private fun FieldValue(text: String) {
+    TText(text = text, style = TallyTheme.typography.numericMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/** One option of a set. The chosen one is filled; the others have no box. */
+@Composable
+private fun Choice(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
+    dot: Color? = null,
 ) {
     val colors = TallyTheme.colors
-    val shape = TallyTheme.shapes.pill
-    Box(
+    Row(
         modifier =
-            modifier
+            Modifier
                 .height(TallyTheme.spacing.minTouchTarget)
-                .clip(shape)
-                .background(if (selected) colors.accentWash else colors.bg2)
-                .border(1.dp, if (selected) colors.accent else colors.lineSoft, shape)
-                .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
-        contentAlignment = Alignment.Center,
+                .clip(TallyTheme.shapes.pill)
+                .background(if (selected) colors.bg2 else Color.Transparent)
+                .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+                .padding(horizontal = CHOICE_PADDING),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(TallyTheme.spacing.sm),
     ) {
+        if (dot != null) TCatDot(color = dot)
         TText(
             text = label,
             style = TallyTheme.typography.label,
@@ -493,40 +471,23 @@ private fun ChoicePill(
     }
 }
 
+/** Opens and closes a part of the sheet, so the rows below move instead of jumping. */
 @Composable
-private fun DateRow(
-    label: String,
-    onClick: () -> Unit,
+private fun Reveal(
+    visible: Boolean,
+    content: @Composable () -> Unit,
 ) {
-    val colors = TallyTheme.colors
-    TCard(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = onClick,
-        onClickLabel = "Change the date",
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Outlined.CalendarToday, contentDescription = null, tint = colors.textLo)
-            TKicker("Date", modifier = Modifier.weight(1f))
-            TText(text = label, style = TallyTheme.typography.bodyStrong)
-        }
-    }
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandVertically(TallyMotion.standard()) + fadeIn(TallyMotion.standard()),
+        exit = shrinkVertically(TallyMotion.standard()) + fadeOut(TallyMotion.standard()),
+    ) { content() }
 }
 
-@Composable
-private fun TextAction(
-    label: String,
-    color: Color,
-    onClick: () -> Unit,
-) {
-    TText(
-        text = label,
-        style = TallyTheme.typography.label,
-        color = color,
-        modifier =
-            Modifier
-                .clip(TallyTheme.shapes.small)
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = TallyTheme.spacing.lg, vertical = TallyTheme.spacing.md),
-    )
-}
+/** Holds the sheet open for the moment a saved payment takes to load. */
+private val LOADING_HEIGHT = 480.dp
+private val FIELD_HEIGHT = 54.dp
+private val CHOICE_PADDING = 14.dp
+
+/** With [CHOICE_PADDING] it lines the first option's text up with the 20 dp side margin. */
+private val CHOICE_MARGIN = 6.dp

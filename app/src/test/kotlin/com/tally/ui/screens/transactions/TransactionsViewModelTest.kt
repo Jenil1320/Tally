@@ -37,13 +37,13 @@ class TransactionsViewModelTest {
                 assertThat(state.days[0].label).isEqualTo("Today")
                 assertThat(state.days[0].total).isEqualTo(Pence(485))
                 assertThat(state.days[1].label).isEqualTo("Yesterday")
-                assertThat(state.days[1].items.first().subtitle).startsWith("Uncategorised · ")
-                assertThat(state.days[0].items.first().subtitle).startsWith("Eating out · ")
+                assertThat(state.days[1].items.first().subtitle).startsWith("Uncategorised, ")
+                assertThat(state.days[0].items.first().subtitle).startsWith("Eating out, ")
                 cancelAndIgnoreRemainingEvents()
             }
         }
 
-    @Test fun `a shared meal shows the share but the day total stays the full amount`() =
+    @Test fun `a shared meal counts in full`() =
         runTest {
             transactions.add(
                 NewTransaction(Pence(6_000), "Dishoom", occurredAt = now, categoryId = "c1", myShare = Pence(1_500)),
@@ -51,23 +51,29 @@ class TransactionsViewModelTest {
             TransactionsViewModel(transactions, categories, clock).uiState.test {
                 var state = awaitItem()
                 while (!state.loaded) state = awaitItem()
-                val day = state.days.single()
-                assertThat(day.total).isEqualTo(Pence(6_000))
-                assertThat(day.items.single().amount).isEqualTo(Pence(6_000))
-                assertThat(day.items.single().share).isEqualTo(Pence(1_500))
+                assertThat(state.days.single().total).isEqualTo(Pence(6_000))
+                assertThat(state.days.single().items.single().amount).isEqualTo(Pence(6_000))
                 cancelAndIgnoreRemainingEvents()
             }
         }
 
-    @Test fun `a share equal to the amount shows no footnote`() =
+    @Test fun `search matches the shop, the category and the note, and closing it shows everything`() =
         runTest {
-            transactions.add(
-                NewTransaction(Pence(2_000), "Pret", occurredAt = now, categoryId = "c1", myShare = Pence(2_000)),
-            )
-            TransactionsViewModel(transactions, categories, clock).uiState.test {
-                var state = awaitItem()
-                while (!state.loaded) state = awaitItem()
-                assertThat(state.days.single().items.single().share).isNull()
+            transactions.add(NewTransaction(Pence(485), "Pret", occurredAt = now, categoryId = "c1"))
+            transactions.add(NewTransaction(Pence(200), "TfL", occurredAt = now))
+            transactions.add(NewTransaction(Pence(900), "Boots", occurredAt = now, note = "pretzel gift"))
+            val viewModel = TransactionsViewModel(transactions, categories, clock)
+            viewModel.uiState.test {
+                suspend fun shops(query: String?): List<String> {
+                    viewModel.onQueryChange(query)
+                    var state = awaitItem()
+                    while (!state.loaded || state.query != query) state = awaitItem()
+                    return state.days.flatMap { day -> day.items.map { it.merchant } }
+                }
+                assertThat(shops("PRET")).containsExactly("Pret", "Boots")
+                assertThat(shops("eating")).containsExactly("Pret")
+                assertThat(shops("nothing")).isEmpty()
+                assertThat(shops(null)).hasSize(3)
                 cancelAndIgnoreRemainingEvents()
             }
         }

@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.Color
 /**
  * The accent palette. Tally is otherwise a desaturated dark neutral; the user
  * picks one "jewel" tone (Settings → Appearance, stored in DataStore) that
- * colours the FAB, selected states, focus rings, and the active-tab marker.
+ * colours the one main action on a screen, and nothing else (ADR-0012).
  *
  * Each jewel is a single OKLCH anchor at a shared lightness/chroma band so they
  * read as siblings. [Emerald] is the default the constitution ships with; its
@@ -38,11 +38,8 @@ enum class Jewel(
     /** A dimmer accent for hairlines and de-emphasised marks. */
     val accentDim: Color get() = oklch(l - 0.10, c * 0.85, h)
 
-    /** A translucent accent for hover/selected fills over a dark surface. */
-    val accentWash: Color get() = oklch(l, c, h, alpha = 0.14f)
-
     /** Foreground colour for text/icons sitting *on* the accent (it is light). */
-    val onAccent: Color get() = oklch(0.16, 0.012, h)
+    val onAccent: Color get() = oklch(0.222, 0.030, h)
 
     companion object {
         val Default = Emerald

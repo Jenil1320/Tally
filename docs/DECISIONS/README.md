@@ -60,3 +60,4 @@ elaborates.
 - [0009 — Auto-capture spending from payment notifications](0009-notification-ingestion.md)
 - [0010 — Log your share of an eating-out bill, as a footnote](0010-eating-out-share.md)
 - [0011 — Capture payments in every currency, with a GBP amount](0011-foreign-currency-capture.md)
+- [0012: Quiet redesign with four tabs](0012-quiet-redesign.md)

@@ -15,6 +15,7 @@ import com.tally.domain.model.TransactionSource
 import com.tally.domain.repo.CategoryRepository
 import com.tally.domain.repo.TransactionRepository
 import com.tally.ui.model.dayLabel
+import com.tally.ui.model.timeLabel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,7 +33,7 @@ private const val MAX_PENCE = 9_999_999_99L // £9,999,999.99 cap
 
 /** How much of an eating-out bill was the user's own. */
 enum class ShareChoice(val label: String) {
-    All("All mine"),
+    All("All"),
     Half("Half"),
     Third("A third"),
     Custom("Custom"),
@@ -58,6 +59,9 @@ enum class AmountField { Total, Share }
  * [original] is what was charged, for a payment in another currency, and
  * [gbpRate] is the rate that gave the GBP amount. A payment that still waits for
  * a rate ([awaitingRate]) can be saved without a GBP amount.
+ *
+ * [saved] is the entry as it was loaded, so the sheet offers to save only when
+ * something changed ([hasChanges]).
  */
 data class AddUiState(
     val amountPence: Long = 0L,
@@ -77,6 +81,7 @@ data class AddUiState(
     val original: Money? = null,
     val gbpRate: BigDecimal? = null,
     val awaitingRate: Boolean = false,
+    val saved: NewTransaction? = null,
 ) {
     val amount: Pence get() = Pence(amountPence)
     val isEditing: Boolean get() = editingId != null
@@ -110,6 +115,20 @@ data class AddUiState(
             }
         }
 
+    /** The entry as it would be saved now. */
+    fun toDraft(): NewTransaction =
+        NewTransaction(
+            amount = amount,
+            merchant = merchant.trim(),
+            occurredAt = Instant.fromEpochMilliseconds(occurredAtMillis),
+            note = note.trim().ifBlank { null },
+            categoryId = selectedCategoryId,
+            source = source,
+            myShare = myShare,
+        )
+
+    val hasChanges: Boolean get() = saved != null && saved != toDraft()
+
     val canSave: Boolean get() = (amountPence > 0 || awaitingRate) && merchant.isNotBlank() && !saving && !customShareMissing
 }
 
@@ -140,7 +159,8 @@ class AddViewModel
                     _uiState.update { state ->
                         state.copy(
                             categories = categories,
-                            selectedCategoryId = state.selectedCategoryId ?: categories.firstOrNull()?.id,
+                            // A saved payment with no category stays that way until the user picks one.
+                            selectedCategoryId = state.selectedCategoryId ?: categories.firstOrNull()?.id.takeUnless { state.isEditing },
                         )
                     }
                 }
@@ -150,14 +170,20 @@ class AddViewModel
             }
         }
 
-        /** Initialise the sheet: a fresh entry (dated now) when [editingId] is null, else load it. */
-        fun start(editingId: String?) {
+        /**
+         * Initialise the sheet: a fresh entry (dated now) when [editingId] is null, else load it.
+         * Calls [onMissing] when that payment was deleted, for example from an old notification.
+         */
+        fun start(
+            editingId: String?,
+            onMissing: () -> Unit = {},
+        ) {
             if (editingId == null) {
                 resetForm()
                 return
             }
             viewModelScope.launch {
-                val transaction = transactionRepository.findById(editingId) ?: return@launch
+                val transaction = transactionRepository.findById(editingId) ?: return@launch onMissing()
                 val millis = transaction.occurredAt.toEpochMilliseconds()
                 val (choice, custom) = shareStateFor(transaction.amount, transaction.myShare)
                 _uiState.update { state ->
@@ -165,7 +191,7 @@ class AddViewModel
                         amountPence = transaction.amount.value,
                         merchant = transaction.merchant,
                         note = transaction.note.orEmpty(),
-                        selectedCategoryId = transaction.categoryId ?: state.categories.firstOrNull()?.id,
+                        selectedCategoryId = transaction.categoryId,
                         categoryManuallySet = true,
                         occurredAtMillis = millis,
                         occurredAtLabel = labelFor(millis),
@@ -178,6 +204,16 @@ class AddViewModel
                         shareChoice = choice,
                         customSharePence = custom,
                         activeField = AmountField.Total,
+                        saved =
+                            NewTransaction(
+                                amount = transaction.amount,
+                                merchant = transaction.merchant,
+                                occurredAt = Instant.fromEpochMilliseconds(millis),
+                                note = transaction.note,
+                                categoryId = transaction.categoryId,
+                                source = transaction.source,
+                                myShare = transaction.myShare.takeIf { transaction.isShared },
+                            ),
                     )
                 }
             }
@@ -259,27 +295,14 @@ class AddViewModel
             if (!state.canSave) return
             _uiState.update { it.copy(saving = true) }
             viewModelScope.launch {
-                val merchant = state.merchant.trim()
-                val categoryId = state.selectedCategoryId
-                val draft =
-                    NewTransaction(
-                        amount = state.amount,
-                        merchant = merchant,
-                        occurredAt = Instant.fromEpochMilliseconds(state.occurredAtMillis),
-                        note = state.note.trim().ifBlank { null },
-                        categoryId = categoryId,
-                        source = state.source,
-                        myShare = state.myShare,
-                    )
+                val draft = state.toDraft()
                 val editingId = state.editingId
                 if (editingId != null) {
                     transactionRepository.update(editingId, draft)
                 } else {
                     transactionRepository.add(draft)
                 }
-                if (categoryId != null && merchant.isNotBlank()) {
-                    merchantRuleStore.learn(normaliseMerchant(merchant), categoryId)
-                }
+                draft.categoryId?.let { merchantRuleStore.learn(normaliseMerchant(draft.merchant), it) }
                 resetForm()
                 onSaved()
             }
@@ -329,10 +352,11 @@ class AddViewModel
                 else -> ShareChoice.Custom to myShare.value
             }
 
+        /** "Today, 21:08". */
         private fun labelFor(millis: Long): String {
-            val date = Instant.fromEpochMilliseconds(millis).toLocalDateTime(timeZone).date
+            val instant = Instant.fromEpochMilliseconds(millis)
             val today = clock.now().toLocalDateTime(timeZone).date
-            return dayLabel(date, today)
+            return "${dayLabel(instant.toLocalDateTime(timeZone).date, today)}, ${instant.timeLabel(timeZone)}"
         }
 
         private fun resetForm() {

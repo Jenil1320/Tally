@@ -15,7 +15,8 @@ import com.tally.ui.theme.TallyTheme
  * out a font or colour for ordinary prose. Use the `TallyTheme.typography.*`
  * styles for other roles (titles, captions, labels).
  *
- * Numbers do **not** go through here — money and counts render via `TNum`.
+ * An amount that stands on its own does **not** go through here; it renders via
+ * `TNum`. An amount inside a sentence is text (see `ui/model/Wording.kt`).
  */
 @Composable
 fun TText(

@@ -1,7 +1,7 @@
 package com.tally.ui.screens.transactions
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,26 +12,41 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.tally.ui.components.TCard
 import com.tally.ui.components.TFab
-import com.tally.ui.components.TKicker
+import com.tally.ui.components.TIconButton
+import com.tally.ui.components.TIcons
 import com.tally.ui.components.TNum
 import com.tally.ui.components.TNumSize
 import com.tally.ui.components.TScreenHeader
+import com.tally.ui.components.TSectionHeader
 import com.tally.ui.components.TText
+import com.tally.ui.components.TTextField
 import com.tally.ui.components.TTransactionRow
 import com.tally.ui.theme.TallyTheme
 
+/** What the Activity screen can ask for, so [TransactionsContent] can be drawn without a ViewModel. */
+internal data class ActivityActions(
+    val onTransactionClick: (String) -> Unit = {},
+    val onAddClick: () -> Unit = {},
+    val onQueryChange: (String?) -> Unit = {},
+)
+
 /**
- * Every transaction, newest first, grouped by day. This is the one screen with
- * an add button: the round button sits at the bottom right, above the list.
+ * Activity: every payment, newest first, grouped by day. This is the one screen
+ * with an add button: it sits at the bottom right, above the list.
  */
 @Composable
 fun TransactionsScreen(
@@ -45,10 +60,10 @@ fun TransactionsScreen(
         viewModel.onResume()
         onPauseOrDispose {}
     }
+    BackHandler(enabled = state.query != null) { viewModel.onQueryChange(null) }
     TransactionsContent(
         state = state,
-        onTransactionClick = onTransactionClick,
-        onAddClick = onAddClick,
+        actions = ActivityActions(onTransactionClick, onAddClick, viewModel::onQueryChange),
         modifier = modifier,
     )
 }
@@ -56,72 +71,82 @@ fun TransactionsScreen(
 @Composable
 internal fun TransactionsContent(
     state: TransactionsUiState,
-    onTransactionClick: (String) -> Unit,
-    onAddClick: () -> Unit,
+    actions: ActivityActions,
     modifier: Modifier = Modifier,
 ) {
-    val colors = TallyTheme.colors
-    Box(modifier = modifier.fillMaxSize().background(colors.bg0)) {
-        if (state.loaded && state.days.isEmpty()) {
-            Column(modifier = Modifier.align(Alignment.Center).padding(horizontal = 32.dp)) {
-                TKicker("Nothing here yet", modifier = Modifier.align(Alignment.CenterHorizontally))
+    val spacing = TallyTheme.spacing
+    Box(modifier = modifier.fillMaxSize().background(TallyTheme.colors.bg0)) {
+        Column(modifier = Modifier.fillMaxSize().padding(top = spacing.screenPadding)) {
+            if (state.query == null) {
+                TScreenHeader(title = "Activity") {
+                    TIconButton(icon = TIcons.Search, contentDescription = "Search payments", onClick = { actions.onQueryChange("") })
+                }
+            } else {
+                SearchField(query = state.query, onQueryChange = actions.onQueryChange)
+            }
+            if (state.loaded && state.days.isEmpty()) {
                 TText(
-                    text = "Tap + to log your first transaction.",
-                    color = colors.textMid,
-                    modifier = Modifier.padding(top = 8.dp),
+                    text =
+                        if (state.query.isNullOrBlank()) {
+                            "No payments yet. Tap the plus to add one."
+                        } else {
+                            "No payments match “${state.query}”."
+                        },
+                    color = TallyTheme.colors.textMid,
+                    modifier = Modifier.padding(horizontal = spacing.screenPadding, vertical = spacing.lg),
                 )
             }
-            TScreenHeader(
-                title = "Transactions",
-                kicker = "All activity",
-                modifier = Modifier.align(Alignment.TopStart).padding(16.dp),
-            )
-        } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding =
-                    PaddingValues(
-                        start = TallyTheme.spacing.lg,
-                        end = TallyTheme.spacing.lg,
-                        top = TallyTheme.spacing.lg,
-                        // Room so the last row clears the add button.
-                        bottom = 104.dp,
-                    ),
-                verticalArrangement = Arrangement.spacedBy(TallyTheme.spacing.md),
+                // Room at the end so the last row clears the add button.
+                contentPadding = PaddingValues(top = 22.dp, bottom = 104.dp),
             ) {
-                item(key = "header") {
-                    TScreenHeader(title = "Transactions", kicker = "All activity", modifier = Modifier.padding(bottom = 4.dp))
-                }
                 items(items = state.days, key = { it.key }) { day ->
-                    Column(
-                        modifier = Modifier.animateItem(),
-                        verticalArrangement = Arrangement.spacedBy(TallyTheme.spacing.sm),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            TText(text = day.label, style = TallyTheme.typography.label, color = colors.textMid)
-                            TNum(amount = day.total, size = TNumSize.Small, color = colors.textLo)
+                    Column(modifier = Modifier.animateItem().padding(bottom = 22.dp)) {
+                        TSectionHeader(title = day.label) {
+                            TNum(amount = day.total, size = TNumSize.Small, color = TallyTheme.colors.textMid)
                         }
-                        TCard(contentPadding = PaddingValues(0.dp)) {
-                            day.items.forEachIndexed { index, item ->
-                                TTransactionRow(
-                                    item = item,
-                                    onClick = { onTransactionClick(item.id) },
-                                    showDivider = index < day.items.lastIndex,
-                                )
-                            }
+                        day.items.forEach { item ->
+                            TTransactionRow(item = item, onClick = { actions.onTransactionClick(item.id) })
                         }
                     }
                 }
             }
         }
         TFab(
-            onClick = onAddClick,
-            contentDescription = "Add transaction",
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 20.dp),
+            onClick = actions.onAddClick,
+            contentDescription = "Add a payment",
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = spacing.screenPadding, bottom = spacing.lg),
         )
+    }
+}
+
+/** Takes the place of the title while the user searches. */
+@Composable
+private fun SearchField(
+    query: String,
+    onQueryChange: (String?) -> Unit,
+) {
+    // The field owns its text, because the state comes back a moment later and
+    // would drop letters from a fast typist.
+    var text by remember { mutableStateOf(query) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = TallyTheme.spacing.screenPadding, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TTextField(
+            value = text,
+            onValueChange = {
+                text = it
+                onQueryChange(it)
+            },
+            label = "Search payments",
+            placeholder = "Shop, category or note",
+            style = TallyTheme.typography.headline,
+            modifier = Modifier.weight(1f).focusRequester(focus),
+        )
+        TIconButton(icon = TIcons.Close, contentDescription = "Close search", onClick = { onQueryChange(null) })
     }
 }

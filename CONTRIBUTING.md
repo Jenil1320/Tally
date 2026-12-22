@@ -24,9 +24,10 @@ Every PR's description must confirm:
 
 ## Style
 
-- Composables are prefixed `T` (`TCard`, `TNum`, `TCatDot`, …). This matches the design canvas and helps grep.
+- Composables are prefixed `T` (`TRow`, `TNum`, `TCatDot`, …). This matches the design canvas and helps grep.
 - All money is `Pence` (a `@JvmInline value class` wrapping `Long`). No `Double` or `Float` in any package under `core/money/`, `data/`, or `domain/`. detekt enforces this.
-- Every digit on screen renders in Geist Mono with `tabular-nums`. Use `TNum` — never `Text("£${n}")`.
+- An amount that stands on its own renders through `TNum` (Geist with tabular figures). Never write `Text("£${n}")`. An amount inside a sentence comes from `ui/model/Wording.kt`.
+- Screens follow [ADR-0012](docs/DECISIONS/0012-quiet-redesign.md): no cards, dividers, bars, capital labels or footnotes. The accent colour is only for the main action.
 - One file per use case in `domain/usecase/`. Each is one `suspend operator fun invoke(...)` plus its types.
 
 ## Commit messages

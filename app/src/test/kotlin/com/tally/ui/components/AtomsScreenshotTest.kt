@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.cash.paparazzi.DeviceConfig
@@ -55,24 +54,11 @@ private fun AtomsGallery() {
             verticalArrangement = Arrangement.spacedBy(TallyTheme.spacing.lg),
         ) {
             TText(text = "Tally atoms", style = TallyTheme.typography.headline)
-            TText(text = "Geist body — secondary tone", color = colors.textMid)
+            TText(text = "Geist body, secondary tone", color = colors.textMid)
             TText(text = "Caption tone", style = TallyTheme.typography.caption, color = colors.textLo)
 
-            TCard(border = true) {
-                TText(text = "Spent today", style = TallyTheme.typography.caption, color = colors.textLo)
-                TNum(amount = Pence(123_456), size = TNumSize.Large)
-            }
-
-            TCard {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(TallyTheme.spacing.md),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TCatDot(color = colors.category(0))
-                    TText(text = "Pret a Manger", modifier = Modifier.weight(1f))
-                    TNum(amount = Pence(485))
-                }
-            }
+            TNum(amount = Pence(123_456), size = TNumSize.Hero)
+            TDotField(dots = List(40) { colors.category(it / 8) }, description = "40 payments")
 
             Row(horizontalArrangement = Arrangement.spacedBy(TallyTheme.spacing.sm)) {
                 repeat(6) { index -> TCatDot(color = colors.category(index), size = 16.dp) }
@@ -83,6 +69,7 @@ private fun AtomsGallery() {
             Row(horizontalArrangement = Arrangement.spacedBy(TallyTheme.spacing.md)) {
                 TButton(text = "Save", onClick = {})
                 TButton(text = "Disabled", onClick = {}, enabled = false)
+                TFab(onClick = {}, contentDescription = "Add")
             }
         }
     }

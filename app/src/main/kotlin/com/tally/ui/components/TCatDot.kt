@@ -12,6 +12,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tally.ui.theme.TallyTheme
+
+/** The colour for a category index. Grey when the payment has no category. */
+@Composable
+fun categoryColor(colorIndex: Int?): Color = colorIndex?.let { TallyTheme.colors.category(it) } ?: TallyTheme.colors.textLo
 
 /**
  * The category marker: a small filled dot in a category's colour, sitting

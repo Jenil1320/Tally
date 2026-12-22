@@ -78,7 +78,6 @@ compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 compose-material3 = { module = "androidx.compose.material3:material3", version.ref = "compose-material3" }
-compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }
 
 # Room
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "androidx-room" }
@@ -135,7 +134,6 @@ compose-app = [
     "compose-ui-graphics",
     "compose-ui-tooling-preview",
     "compose-material3",
-    "compose-material-icons-extended",
     "androidx-activity-compose",
     "androidx-lifecycle-viewmodel-compose",
     "androidx-lifecycle-runtime-compose",

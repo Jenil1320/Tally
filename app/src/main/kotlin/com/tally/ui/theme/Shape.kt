@@ -6,15 +6,13 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.dp
 
 /**
- * Corner-radius tokens. Tally's surfaces are softly rounded and consistent;
- * [card] is the workhorse (transaction rows, panels), [sheet] is the top radius
- * for the Add bottom sheet, [pill] is fully rounded for chips and the FAB.
+ * Corner-radius tokens. [row] shapes the ripple and the selected fill of a row,
+ * [sheet] is the top radius for the payment sheet, [pill] is fully rounded for
+ * buttons and choices.
  */
 @Immutable
 data class TallyShapes(
-    val small: RoundedCornerShape = RoundedCornerShape(8.dp),
-    val card: RoundedCornerShape = RoundedCornerShape(20.dp),
-    val large: RoundedCornerShape = RoundedCornerShape(20.dp),
+    val row: RoundedCornerShape = RoundedCornerShape(16.dp),
     val sheet: RoundedCornerShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
     val pill: RoundedCornerShape = RoundedCornerShape(percent = 50),
 )

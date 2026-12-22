@@ -9,18 +9,19 @@ import androidx.compose.ui.Modifier
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.tally.domain.model.Category
+import com.tally.domain.model.TransactionSource
 import com.tally.ui.theme.TallyTheme
 import org.junit.Rule
 import org.junit.Test
 
 /**
- * Goldens for the Add sheet in its main states: empty, an ordinary entry, an
- * Eating out entry with a quick share, and one with a custom share being typed.
- * A tall device is used so the whole sheet, keypad included, is in the frame.
+ * Goldens for the payment sheet in its main states: a new payment, an Eating out
+ * one with a quick share, a custom share being typed, and a saved payment.
+ * They use a real phone height, because the whole sheet must fit on it.
  */
 class AddSheetScreenshotTest {
     @get:Rule
-    val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_6.copy(screenHeight = 3000))
+    val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_6)
 
     private val categories =
         listOf(
@@ -46,7 +47,7 @@ class AddSheetScreenshotTest {
                     merchant = "Sainsbury's Local",
                     categories = categories,
                     selectedCategoryId = "gro",
-                    occurredAtLabel = "Today",
+                    occurredAtLabel = "Today, 21:08",
                 ),
             )
         }
@@ -62,7 +63,7 @@ class AddSheetScreenshotTest {
                     categories = categories,
                     selectedCategoryId = "eat",
                     shareChoice = ShareChoice.Half,
-                    occurredAtLabel = "Today",
+                    occurredAtLabel = "Today, 21:08",
                 ),
             )
         }
@@ -80,8 +81,25 @@ class AddSheetScreenshotTest {
                     shareChoice = ShareChoice.Custom,
                     customSharePence = 1725,
                     activeField = AmountField.Share,
+                    occurredAtLabel = "Yesterday, 19:30",
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun savedPayment() {
+        paparazzi.snapshot {
+            Sheet(
+                AddUiState(
+                    amountPence = 3840,
+                    merchant = "Dishoom Shoreditch",
+                    categories = categories,
+                    selectedCategoryId = "eat",
+                    shareChoice = ShareChoice.Half,
+                    occurredAtLabel = "Today, 21:08",
                     editingId = "t1",
-                    occurredAtLabel = "Yesterday",
+                    source = TransactionSource.NOTIFICATION,
                 ),
             )
         }

@@ -68,7 +68,7 @@ class SettingsViewModel
                                 colorIndex = category.colorIndex,
                                 limitText =
                                     limits[category.id]
-                                        ?.let { MoneyFormat.format(it, symbol = false, grouped = false) }
+                                        ?.let { MoneyFormat.format(it, symbol = false, grouped = false).removeSuffix(".00") }
                                         .orEmpty(),
                             )
                         },

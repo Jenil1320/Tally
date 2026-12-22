@@ -21,7 +21,10 @@ data class TallySpacing(
     val lg: Dp = 16.dp,
     val xl: Dp = 24.dp,
     val xxl: Dp = 32.dp,
-    val screenPadding: Dp = 16.dp,
+    val screenPadding: Dp = 20.dp,
+    // The space between two groups on a screen. It does the job of a border.
+    val group: Dp = 34.dp,
+    val rowHeight: Dp = 60.dp,
     val minTouchTarget: Dp = 44.dp,
 )
 

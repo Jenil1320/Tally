@@ -14,7 +14,7 @@ import androidx.compose.runtime.remember
  * shot test) in this. It:
  *
  *  - resolves the [TallyColors] for the chosen [jewel];
- *  - builds the Geist/Geist Mono [TallyTypography] from bundled assets;
+ *  - builds the Geist [TallyTypography] from bundled assets;
  *  - publishes Tally's tokens via composition locals (read through [TallyTheme]);
  *  - publishes [LocalReduceMotion], which follows the system "remove animations"
  *    setting (screenshot tests pass `reduceMotion = true`);
@@ -95,10 +95,9 @@ private fun TallyColors.toMaterialColorScheme() =
 
 private fun TallyTypography.toMaterialTypography() =
     Typography(
-        displaySmall = display,
         headlineSmall = headline,
-        titleLarge = title,
-        titleMedium = title,
+        titleLarge = headline,
+        titleMedium = bodyStrong,
         bodyLarge = body,
         bodyMedium = body,
         bodySmall = caption,

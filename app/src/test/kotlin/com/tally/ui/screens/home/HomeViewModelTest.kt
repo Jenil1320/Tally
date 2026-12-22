@@ -66,90 +66,59 @@ class HomeViewModelTest {
             utc,
         )
 
-    @Test fun `this month sums only the current month and counts today`() {
+    @Test fun `the total sums only the current month, at the full amount paid`() {
         val s =
             state(
                 tx("2026-10-06", 485, "c-trn"),
-                tx("2026-10-06", 200),
-                tx("2026-10-02", 1_000, "c-eat"),
+                tx("2026-10-05", 6_000, "c-eat", myShare = 1_500),
                 tx("2026-09-30", 9_999),
             )
-        assertThat(s.monthTotal).isEqualTo(Pence(1_685))
-        assertThat(s.spentToday).isEqualTo(Pence(685))
-        assertThat(s.todayCount).isEqualTo(2)
-        assertThat(s.breakdown.first().name).isEqualTo("Eating out")
+        assertThat(s.monthTotal).isEqualTo(Pence(6_485))
         assertThat(s.monthName).isEqualTo("October")
-        assertThat(s.dateKicker).isEqualTo("Tuesday · 6 October")
-        assertThat(s.daysLeft).isEqualTo(25)
     }
 
-    @Test fun `change is measured against the same point last month`() {
+    @Test fun `the sentence compares with the same point last month`() {
         val s =
             state(
-                // This month so far.
                 tx("2026-10-03", 1_500),
-                // Inside the same window last month.
-                tx("2026-09-04", 1_000),
+                // Inside the same days last month.
+                tx("2026-09-04", 1_050),
                 // Later in September, so it must not count.
                 tx("2026-09-20", 8_000),
             )
-        assertThat(s.deltaPercent).isEqualTo(50)
-        assertThat(s.lastMonthName).isEqualTo("September")
+        assertThat(s.sentence).isEqualTo("Spent so far. That is £4.50 more than at this point in September.")
     }
 
-    @Test fun `no change figure when last month had nothing to compare`() {
-        assertThat(state(tx("2026-10-03", 1_500)).deltaPercent).isNull()
-        assertThat(state(tx("2026-10-03", 1_500)).forecastGap).isNull()
+    @Test fun `on the last day of a longer month the whole of last month counts`() {
+        val s = homeState(listOf(tx("2026-10-31", 1_000), tx("2026-09-30", 3_000)), categories, LocalDate(2026, 10, 31), utc)
+        assertThat(s.sentence).isEqualTo("Spent so far. That is £20 less than at this point in September.")
     }
 
-    @Test fun `forecast gap compares the month-end pace with last month in full`() {
-        val s =
-            state(
-                // 60.00 over 6 of 31 days gives a pace of 310.00.
-                tx("2026-10-03", 6_000),
-                // Last month in full.
-                tx("2026-09-10", 40_000),
-            )
-        assertThat(s.forecast).isEqualTo(Pence(6_000L * 31 / 6))
-        assertThat(s.forecastGap).isEqualTo(Pence(6_000L * 31 / 6 - 40_000))
-    }
-
-    @Test fun `eating out reports the share but the totals stay at the full amount`() {
-        val s =
-            state(
-                tx("2026-10-05", 6_000, "c-eat", myShare = 1_500),
-                tx("2026-10-04", 2_000, "c-trn"),
-            )
-        assertThat(s.monthTotal).isEqualTo(Pence(8_000))
-        assertThat(s.eatingOut!!.paid).isEqualTo(Pence(6_000))
-        assertThat(s.eatingOut!!.mine).isEqualTo(Pence(1_500))
-        assertThat(s.recent.first { it.categoryName == "Eating out" }.share).isEqualTo(Pence(1_500))
-        assertThat(s.recent.first { it.categoryName == "Eating out" }.amount).isEqualTo(Pence(6_000))
+    @Test fun `no comparison when last month had nothing by now`() {
+        assertThat(state(tx("2026-10-03", 1_500), tx("2026-09-20", 900)).sentence).isEqualTo("Spent so far.")
     }
 
     @Test fun `recent shows the five newest with a day in the subtitle`() {
         val s =
             state(
                 tx("2026-10-06", 600),
-                tx("2026-10-05", 500),
+                tx("2026-10-05", 500, "c-eat"),
                 tx("2026-10-04", 400),
                 tx("2026-10-03", 300),
                 tx("2026-10-02", 200),
                 tx("2026-10-01", 100),
-                tx("2026-09-30", 50),
             )
-        assertThat(s.recent).hasSize(5)
         assertThat(s.recent.map { it.amount.value }).containsExactly(600L, 500L, 400L, 300L, 200L).inOrder()
-        assertThat(s.recent.first().subtitle).isEqualTo("Uncategorised · Today, 12:00")
-        assertThat(s.recent[1].subtitle).isEqualTo("Uncategorised · Yesterday, 12:00")
-        assertThat(s.recent[2].subtitle).isEqualTo("Uncategorised · 4 Oct, 12:00")
+        assertThat(s.recent.take(3).map { it.subtitle })
+            .containsExactly("Uncategorised, today", "Eating out, yesterday", "Uncategorised, 4 Oct")
+            .inOrder()
     }
 
-    @Test fun `an empty ledger is flagged so the screen can show its empty state`() {
+    @Test fun `an empty ledger says how to start`() {
         val s = state()
-        assertThat(s.hasAnyTransactions).isFalse()
         assertThat(s.loaded).isTrue()
         assertThat(s.monthTotal).isEqualTo(Pence.ZERO)
+        assertThat(s.sentence).contains("add a payment in Activity")
     }
 
     @Test fun `the view model follows the ledger and rolls the month on resume`() =

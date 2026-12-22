@@ -321,4 +321,36 @@ class AddViewModelTest {
             assertThat(saved.note).isEqualTo("breakfast")
             assertThat(saved.awaitingRate).isTrue()
         }
+
+    @Test fun `opening a payment offers nothing to save until something changes`() =
+        runTest {
+            val id =
+                transactions.add(
+                    NewTransaction(Pence(485), "Pret", occurredAt = Instant.fromEpochMilliseconds(900), categoryId = "c1"),
+                )
+            val vm = viewModel()
+            vm.start(id)
+            assertThat(vm.uiState.value.hasChanges).isFalse()
+
+            vm.onNoteChange("coffee")
+            assertThat(vm.uiState.value.hasChanges).isTrue()
+            vm.onNoteChange("")
+            assertThat(vm.uiState.value.hasChanges).isFalse()
+        }
+
+    @Test fun `opening a payment with no category does not give it one`() =
+        runTest {
+            val id = transactions.add(NewTransaction(Pence(485), "Pret", occurredAt = Instant.fromEpochMilliseconds(900)))
+            val vm = viewModel()
+            vm.start(id)
+            assertThat(vm.uiState.value.selectedCategoryId).isNull()
+            assertThat(vm.uiState.value.hasChanges).isFalse()
+        }
+
+    @Test fun `opening a deleted payment reports that it is missing`() =
+        runTest {
+            var missing = false
+            viewModel().start("gone", onMissing = { missing = true })
+            assertThat(missing).isTrue()
+        }
 }

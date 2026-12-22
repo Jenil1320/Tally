@@ -2,6 +2,8 @@ package com.tally.ui.screens.settings
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import com.tally.core.money.Pence
+import com.tally.domain.model.Category
 import com.tally.domain.reminder.ReminderState
 import com.tally.fakes.FakeCategoryLimitStore
 import com.tally.fakes.FakeCategoryRepository
@@ -72,6 +74,24 @@ class SettingsViewModelTest {
                 var state = awaitItem()
                 while (!state.loaded || !state.captureEnabled) state = awaitItem()
                 assertThat(state.captureEnabled).isTrue()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test fun `a whole-pound limit shows without pence`() =
+        runTest {
+            val viewModel =
+                SettingsViewModel(
+                    FakeReminderPreferences(ReminderState(enabled = false, hour = 22, minute = 0)),
+                    FakeReminderScheduler(),
+                    FakeNotificationIngestPreferences(),
+                    FakeCategoryLimitStore(mapOf("a" to Pence(30_000), "b" to Pence(1_250))),
+                    FakeCategoryRepository(listOf(Category("a", "Eating out", 1, true, 0), Category("b", "Bills", 4, true, 1))),
+                )
+            viewModel.uiState.test {
+                var state = awaitItem()
+                while (!state.loaded) state = awaitItem()
+                assertThat(state.limitRows.map { it.limitText }).containsExactly("300", "12.50").inOrder()
                 cancelAndIgnoreRemainingEvents()
             }
         }

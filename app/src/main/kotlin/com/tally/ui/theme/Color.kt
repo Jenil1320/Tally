@@ -36,7 +36,6 @@ data class TallyColors(
     // Accent, from the active jewel.
     val accent: Color,
     val accentDim: Color,
-    val accentWash: Color,
     val onAccent: Color,
     // Semantic (fixed regardless of jewel).
     val positive: Color,
@@ -68,11 +67,11 @@ private val neutral =
         val lineSoft = oklch(0.300, 0.010, 240.0) // #292F32 — hairline divider
         val textHi = oklch(0.9843, 0.0011, 197.14) // #F9FAFA — primary text (anchor)
         val textMid = oklch(0.760, 0.006, 240.0) // #AEB2B4 — secondary text
-        val textLo = oklch(0.620, 0.008, 240.0) // #82878B — captions / meta (AA on bg0)
-        val textDim = oklch(0.440, 0.009, 240.0) // #4E5357 — disabled / placeholder
+        val textLo = oklch(0.681, 0.008, 240.0) // #94999D — captions / meta (4.5:1 or more on bg0 and bg2)
+        val textDim = oklch(0.440, 0.009, 240.0) // #4E5357 — disabled only, never text to read
         val positive = oklch(0.76, 0.15, 158.0) // credits, refunds, money in
-        val warning = oklch(0.78, 0.15, 75.0) // approaching a limit
-        val danger = oklch(0.64, 0.20, 25.0) // destructive actions
+        val warning = oklch(0.80, 0.14, 85.0) // #E7B643 — needs attention
+        val danger = oklch(0.733, 0.120, 25.0) // #EB8982 — destructive actions
     }
 
 /**
@@ -80,7 +79,7 @@ private val neutral =
  * (0.105) than the jewels, on evenly-spaced hues. Uniform L/chroma means no
  * category shouts louder than another (no implied ranking — fits the
  * observational voice), and the softer chroma keeps a dot from ever reading as
- * the user's vivid accent. Used by `TCatDot` and the hand-rolled charts.
+ * the user's vivid accent. Used by `TCatDot` and the report's payment dots.
  */
 private val categoryPalette: List<Color> =
     // 0–9: rose, orange, gold, lime, green, teal, blue, periwinkle, violet, pink.
@@ -116,7 +115,6 @@ fun tallyColors(jewel: Jewel = Jewel.Default): TallyColors =
         textDim = neutral.textDim,
         accent = jewel.accent,
         accentDim = jewel.accentDim,
-        accentWash = jewel.accentWash,
         onAccent = jewel.onAccent,
         positive = neutral.positive,
         warning = neutral.warning,
