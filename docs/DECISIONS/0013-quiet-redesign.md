@@ -1,4 +1,4 @@
-# 0012: Quiet redesign with four tabs
+# 0013: Quiet redesign with four tabs
 
 - **Status:** Accepted
 - **Date:** 2026-12-22

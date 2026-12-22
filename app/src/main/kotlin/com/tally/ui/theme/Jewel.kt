@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.Color
 /**
  * The accent palette. Tally is otherwise a desaturated dark neutral; the user
  * picks one "jewel" tone (Settings → Appearance, stored in DataStore) that
- * colours the one main action on a screen, and nothing else (ADR-0012).
+ * colours the one main action on a screen, and nothing else (ADR-0013).
  *
  * Each jewel is a single OKLCH anchor at a shared lightness/chroma band so they
  * read as siblings. [Emerald] is the default the constitution ships with; its

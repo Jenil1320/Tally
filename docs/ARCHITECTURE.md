@@ -25,7 +25,7 @@ One Gradle module (`app`) for v1.0. Multi-module split is on the table for M6 on
 - **Source of truth:** Repositories in `data/repo/`. Every screen subscribes via `Flow` and never holds derived state in the ViewModel that the repo couldn't recompute.
 - **State:** `data class XyzUiState` per screen, exposed as `StateFlow<XyzUiState>`. Marked with a single sealed `LoadState` member (`Idle | Loading | Ready | Error`).
 - **Events:** ViewModels receive intents as ordinary `suspend fun onFoo()` methods. No `Channel<Intent>` indirection in v1 — KISS.
-- **Navigation:** type-safe Compose Navigation (landed PR3). Routes live in `ui/navigation/Routes.kt` as `@Serializable` objects; `TallyAppScaffold` hosts the four bottom-bar tabs (Home, Activity, Accounts, Report). Settings opens over a tab from Home or Accounts, and a payment opens in a bottom sheet. See [ADR-0012](DECISIONS/0012-quiet-redesign.md).
+- **Navigation:** type-safe Compose Navigation (landed PR3). Routes live in `ui/navigation/Routes.kt` as `@Serializable` objects; `TallyAppScaffold` hosts the four bottom-bar tabs (Home, Activity, Accounts, Report). Settings opens over a tab from Home or Accounts, and a payment opens in a bottom sheet. See [ADR-0013](DECISIONS/0013-quiet-redesign.md).
 
 ## 3 · Modules of note
 
