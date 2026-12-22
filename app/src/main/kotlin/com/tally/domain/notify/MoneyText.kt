@@ -32,7 +32,8 @@ private val SYMBOLS: Map<String, List<String>> =
         "JP¥" to listOf("JPY"),
         "CN¥" to listOf("CNY"),
         "¥" to listOf("JPY", "CNY"),
-        "\uFFE5" to listOf("JPY", "CNY"), // the full-width yen sign
+        // The full-width yen sign.
+        "\uFFE5" to listOf("JPY", "CNY"),
         "₹" to listOf("INR"),
         "Rs." to listOf("INR", "PKR", "LKR", "NPR", "MUR"),
         "Rs" to listOf("INR", "PKR", "LKR", "NPR", "MUR"),

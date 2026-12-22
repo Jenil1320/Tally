@@ -140,8 +140,7 @@ class DefaultTransactionRepositoryTest {
 
     private val euros = Money(1250, "EUR")
 
-    private fun foreignDraft(amount: Long = 0) =
-        draft(amount = amount).copy(source = TransactionSource.NOTIFICATION, original = euros)
+    private fun foreignDraft() = draft(amount = 0).copy(source = TransactionSource.NOTIFICATION, original = euros)
 
     @Test fun `a foreign payment waits for a rate, then keeps both amounts`() =
         runTest {
