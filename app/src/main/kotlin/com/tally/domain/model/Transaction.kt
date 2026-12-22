@@ -1,7 +1,9 @@
 package com.tally.domain.model
 
+import com.tally.core.money.Money
 import com.tally.core.money.Pence
 import kotlinx.datetime.Instant
+import java.math.BigDecimal
 
 /**
  * A single recorded transaction, in domain terms (no Room/Android types).
@@ -17,6 +19,10 @@ import kotlinx.datetime.Instant
  *   someone else covered the rest (a shared meal). Null means the whole [amount]
  *   is theirs. Cash flow always uses [amount]; [myShare] is for awareness only
  *   (see ADR-0010).
+ * @property original what was charged, when the payment was in another currency.
+ *   Null for a GBP payment. [amount] is then its value in pounds.
+ * @property gbpRate the rate that turned [original] into [amount]. Null when
+ *   there is no rate yet, or when the user typed the GBP amount (see ADR-0011).
  */
 data class Transaction(
     val id: String,
@@ -28,12 +34,17 @@ data class Transaction(
     val createdAt: Instant,
     val source: TransactionSource,
     val myShare: Pence? = null,
+    val original: Money? = null,
+    val gbpRate: BigDecimal? = null,
 ) {
     /** What this transaction cost the user personally: [myShare], or the whole [amount]. */
     val ownSpend: Pence get() = myShare ?: amount
 
     /** True when the user recorded a share that is smaller than what was paid. */
     val isShared: Boolean get() = myShare != null && myShare < amount
+
+    /** True for a foreign payment with no GBP amount yet. It counts as zero in totals until it has one. */
+    val awaitingRate: Boolean get() = original != null && gbpRate == null && amount.isZero
 }
 
 /** How a transaction entered Tally. */

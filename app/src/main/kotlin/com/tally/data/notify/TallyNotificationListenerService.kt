@@ -3,20 +3,23 @@ package com.tally.data.notify
 import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.telephony.TelephonyManager
 import android.util.Log
-import com.tally.core.money.MoneyFormat
+import com.tally.core.money.HOME_CURRENCY
+import com.tally.core.money.Pence
 import com.tally.di.IoDispatcher
 import com.tally.domain.category.MerchantRuleStore
 import com.tally.domain.category.suggestCategory
+import com.tally.domain.fx.ConvertPendingPayments
 import com.tally.domain.model.NewTransaction
 import com.tally.domain.model.TransactionSource
 import com.tally.domain.notify.NotificationIngestPreferences
 import com.tally.domain.notify.RawNotification
-import com.tally.domain.notify.categoryCandidates
 import com.tally.domain.notify.parsePayment
 import com.tally.domain.repo.CategoryRepository
 import com.tally.domain.repo.TransactionRepository
-import com.tally.work.CaptureNotifier
+import com.tally.work.CaptureConfirmation
+import com.tally.work.ConversionWorker
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -28,8 +31,12 @@ import javax.inject.Inject
 
 /**
  * Reads notifications posted by the allow-listed payment apps (Google Pay /
- * Wallet) and auto-logs clear GBP debits as [TransactionSource.NOTIFICATION]
- * transactions.
+ * Wallet) and auto-logs clear debits, in any currency, as
+ * [TransactionSource.NOTIFICATION] transactions.
+ *
+ * A payment in another currency is stored at once with what was charged. Its GBP
+ * amount is filled in straight after, or by [ConversionWorker] when the phone is
+ * next online, so no payment is lost abroad with no data (ADR-0011).
  *
  * Bound by the system once the user grants "Notification access" in Settings;
  * gated additionally by [NotificationIngestPreferences] so the user can pause
@@ -52,6 +59,10 @@ class TallyNotificationListenerService : NotificationListenerService() {
     @Inject lateinit var merchantRuleStore: MerchantRuleStore
 
     @Inject lateinit var ingestPreferences: NotificationIngestPreferences
+
+    @Inject lateinit var convertPendingPayments: ConvertPendingPayments
+
+    @Inject lateinit var captureConfirmation: CaptureConfirmation
 
     @Inject @IoDispatcher
     lateinit var ioDispatcher: CoroutineDispatcher
@@ -97,6 +108,7 @@ class TallyNotificationListenerService : NotificationListenerService() {
                 text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
                 bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString(),
                 postedAtMillis = sbn.postTime,
+                countryIso = getSystemService(TelephonyManager::class.java)?.networkCountryIso,
             )
         if (recentKeys.put(sbn.key + "|" + raw.text, true) != null) return
 
@@ -111,39 +123,35 @@ class TallyNotificationListenerService : NotificationListenerService() {
                 return@launch
             }
             if (transactionRepository.notificationTransactionExists(parsed.amount, parsed.merchant, parsed.occurredAt)) {
-                Log.i(TAG, "duplicate; skipping ${parsed.merchant} ${MoneyFormat.format(parsed.amount)}")
+                Log.i(TAG, "duplicate; skipping ${parsed.merchant} ${parsed.amount.format()}")
                 return@launch
             }
             val categories = categoryRepository.observeAll().first()
             val learned = merchantRuleStore.rules.first()
             val categoryId = suggestCategory(parsed.merchant, categories, learned)
+            val isForeign = parsed.amount.currency != HOME_CURRENCY
             val newId =
                 transactionRepository.add(
                     NewTransaction(
-                        amount = parsed.amount,
+                        amount = if (isForeign) Pence.ZERO else Pence(parsed.amount.minorUnits),
                         merchant = parsed.merchant,
                         occurredAt = parsed.occurredAt,
                         categoryId = categoryId,
                         source = TransactionSource.NOTIFICATION,
+                        original = parsed.amount.takeIf { isForeign },
                     ),
                 )
-            Log.i(TAG, "logged ${parsed.merchant} ${MoneyFormat.format(parsed.amount)} id=$newId")
-            val chosen = categories.find { it.id == categoryId }
-            val candidates =
-                if (chosen == null) {
-                    categoryCandidates(transactionRepository.topCategoryIds(CANDIDATE_COUNT), categories, CANDIDATE_COUNT)
-                } else {
-                    emptyList()
-                }
-            CaptureNotifier.show(
-                context = applicationContext,
-                transactionId = newId,
-                merchant = parsed.merchant,
-                amountText = MoneyFormat.format(parsed.amount),
-                categoryName = chosen?.name,
-                candidates = candidates,
-            )
+            Log.i(TAG, "logged ${parsed.merchant} ${parsed.amount.format()} id=$newId")
+            val converted = if (isForeign) convertNow() else emptyList()
+            (converted + newId).distinct().forEach { captureConfirmation.post(it) }
         }
+    }
+
+    /** Converts what it can now, and leaves the rest to [ConversionWorker]. Returns the converted ids. */
+    private suspend fun convertNow(): List<String> {
+        val outcome = convertPendingPayments()
+        if (outcome.tryAgain) ConversionWorker.schedule(applicationContext)
+        return outcome.convertedIds
     }
 
     override fun onDestroy() {
@@ -155,7 +163,6 @@ class TallyNotificationListenerService : NotificationListenerService() {
         private const val TAG = "TallyCapture"
         private const val RECENT_CAPACITY = 200
         private const val LOAD_FACTOR = 0.75f
-        private const val CANDIDATE_COUNT = 3
 
         /**
          * Packages whose notifications we read. Google Wallet is the UK/global

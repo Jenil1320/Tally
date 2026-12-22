@@ -8,8 +8,8 @@ import com.tally.data.db.entity.CategoryEntity
 import com.tally.data.db.entity.TransactionEntity
 
 /**
- * The Tally Room database, schema version 2 (v2 added `transactions.myShare`;
- * see [MIGRATION_1_2]).
+ * The Tally Room database, schema version 3. v2 added `transactions.myShare`
+ * ([MIGRATION_1_2]); v3 added the foreign-currency columns ([MIGRATION_2_3]).
  *
  * `exportSchema = true` writes the schema JSON to `/schemas` (configured in
  * `app/build.gradle.kts`); every future version ships a migration plus a test
@@ -18,7 +18,7 @@ import com.tally.data.db.entity.TransactionEntity
  */
 @Database(
     entities = [TransactionEntity::class, CategoryEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class TallyDatabase : RoomDatabase() {

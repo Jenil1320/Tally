@@ -1,6 +1,7 @@
 package com.tally.ui.screens.add
 
 import com.google.common.truth.Truth.assertThat
+import com.tally.core.money.Money
 import com.tally.core.money.Pence
 import com.tally.core.time.FakeClock
 import com.tally.domain.model.Category
@@ -17,6 +18,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
+import java.math.BigDecimal
 
 class AddViewModelTest {
     @JvmField
@@ -281,5 +283,42 @@ class AddViewModelTest {
             val stored = transactions.observeAll().first().first()
             val year = stored.occurredAt.toLocalDateTime(TimeZone.currentSystemDefault()).year
             assertThat(year).isEqualTo(2020)
+        }
+
+    private suspend fun addForeign() =
+        transactions.add(
+            NewTransaction(
+                amount = Pence.ZERO,
+                merchant = "Paul",
+                occurredAt = Instant.fromEpochMilliseconds(500),
+                categoryId = "c2",
+                source = TransactionSource.NOTIFICATION,
+                original = Money(1250, "EUR"),
+            ),
+        )
+
+    @Test fun `a foreign payment shows what was charged and the rate`() =
+        runTest {
+            val id = addForeign()
+            transactions.applyRate(id, Pence(1044), BigDecimal("0.83483"))
+            val vm = viewModel()
+            vm.start(id)
+            assertThat(vm.uiState.value.amountPence).isEqualTo(1044)
+            assertThat(vm.uiState.value.originalLabel).isEqualTo("EUR 12.50 at 0.83483")
+        }
+
+    @Test fun `a payment that waits for a rate can be edited and still waits`() =
+        runTest {
+            val id = addForeign()
+            val vm = viewModel()
+            vm.start(id)
+            assertThat(vm.uiState.value.originalLabel).isEqualTo("EUR 12.50, GBP to follow")
+            vm.onNoteChange("breakfast")
+            assertThat(vm.uiState.value.canSave).isTrue()
+            vm.save {}
+
+            val saved = transactions.findById(id)!!
+            assertThat(saved.note).isEqualTo("breakfast")
+            assertThat(saved.awaitingRate).isTrue()
         }
 }

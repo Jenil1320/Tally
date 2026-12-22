@@ -45,14 +45,31 @@ class FakeTransactionDao : TransactionDao {
         rows.value = rows.value.map { if (it.id == id) it.copy(myShare = myShare) else it }
     }
 
+    private fun TransactionEntity.isAwaitingRate() = originalCurrency != null && gbpRate == null && amount == 0L
+
+    override suspend fun awaitingRate(): List<TransactionEntity> = live(rows.value).filter { it.isAwaitingRate() }
+
+    override suspend fun applyRate(
+        id: String,
+        amount: Long,
+        gbpRate: String,
+    ): Int {
+        val changed = rows.value.count { it.id == id && it.isAwaitingRate() }
+        rows.value =
+            rows.value.map { if (it.id == id && it.isAwaitingRate()) it.copy(amount = amount, gbpRate = gbpRate) else it }
+        return changed
+    }
+
     override suspend fun countMatching(
         source: String,
-        amount: Long,
+        charged: Long,
+        currency: String?,
         merchant: String,
         occurredAt: Long,
     ): Int =
         rows.value.count {
-            it.deletedAt == null && it.source == source && it.amount == amount &&
+            it.deletedAt == null && it.source == source &&
+                it.originalCurrency == currency && (it.originalAmount ?: it.amount) == charged &&
                 it.merchant == merchant && it.occurredAt == occurredAt
         }
 

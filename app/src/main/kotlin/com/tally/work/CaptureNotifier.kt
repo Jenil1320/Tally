@@ -24,6 +24,9 @@ sealed interface CaptureShare {
     /** Offer the share actions when the category is Eating out, and nothing otherwise. */
     data object Auto : CaptureShare
 
+    /** Offer nothing: the entry has no GBP amount yet, so there is nothing to share. */
+    data object NotYet : CaptureShare
+
     /** The share is saved. [text] is the formatted amount. Shows the entry as confirmed. */
     data class Saved(val text: String) : CaptureShare
 
@@ -102,7 +105,12 @@ object CaptureNotifier {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
 
-        val askShare = share !is CaptureShare.Auto || categoryName.equals(EATING_OUT_CATEGORY_NAME, ignoreCase = true)
+        val askShare =
+            when (share) {
+                CaptureShare.Auto -> categoryName.equals(EATING_OUT_CATEGORY_NAME, ignoreCase = true)
+                CaptureShare.NotYet -> false
+                is CaptureShare.Saved, is CaptureShare.Retry -> true
+            }
         val needsShare = askShare && categoryName != null && share !is CaptureShare.Saved
         val body =
             when {
@@ -131,9 +139,7 @@ object CaptureNotifier {
                                 context = context,
                                 transactionId = transactionId,
                                 categoryId = category.id,
-                                categoryName = category.name,
                                 merchant = merchant,
-                                amountText = amountText,
                             ),
                             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                         )

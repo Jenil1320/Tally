@@ -2,6 +2,7 @@ package com.tally.data.repo
 
 import com.google.common.truth.Truth.assertThat
 import com.tally.core.id.UlidGenerator
+import com.tally.core.money.Money
 import com.tally.core.money.Pence
 import com.tally.core.time.FakeClock
 import com.tally.domain.model.NewTransaction
@@ -11,6 +12,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Instant
 import org.junit.jupiter.api.Test
+import java.math.BigDecimal
 
 class DefaultTransactionRepositoryTest {
     private val dao = FakeTransactionDao()
@@ -134,5 +136,68 @@ class DefaultTransactionRepositoryTest {
             assertThat(updated.merchant).isEqualTo("Lunch")
             assertThat(updated.createdAt).isEqualTo(createdAt)
             assertThat(updated.deletedAt).isNull()
+        }
+
+    private val euros = Money(1250, "EUR")
+
+    private fun foreignDraft(amount: Long = 0) =
+        draft(amount = amount).copy(source = TransactionSource.NOTIFICATION, original = euros)
+
+    @Test fun `a foreign payment waits for a rate, then keeps both amounts`() =
+        runTest {
+            val id = repository.add(foreignDraft())
+            assertThat(repository.awaitingRate().map { it.id }).containsExactly(id)
+
+            assertThat(repository.applyRate(id, Pence(1044), BigDecimal("0.83483"))).isTrue()
+
+            val stored = repository.findById(id)!!
+            assertThat(stored.amount).isEqualTo(Pence(1044))
+            assertThat(stored.original).isEqualTo(euros)
+            assertThat(stored.gbpRate).isEqualTo(BigDecimal("0.83483"))
+            assertThat(repository.awaitingRate()).isEmpty()
+        }
+
+    @Test fun `a late rate does not replace a GBP amount the user typed`() =
+        runTest {
+            val id = repository.add(foreignDraft())
+            repository.update(id, draft(amount = 1100))
+
+            assertThat(repository.applyRate(id, Pence(1044), BigDecimal("0.83483"))).isFalse()
+            assertThat(repository.findById(id)!!.amount).isEqualTo(Pence(1100))
+        }
+
+    @Test fun `editing the GBP amount keeps what was charged and drops the rate`() =
+        runTest {
+            val id = repository.add(foreignDraft())
+            repository.applyRate(id, Pence(1044), BigDecimal("0.83483"))
+            repository.update(id, draft(amount = 1061))
+
+            val stored = repository.findById(id)!!
+            assertThat(stored.amount).isEqualTo(Pence(1061))
+            assertThat(stored.original).isEqualTo(euros)
+            assertThat(stored.gbpRate).isNull()
+        }
+
+    @Test fun `saving an old edit screen does not undo a conversion`() =
+        runTest {
+            val id = repository.add(foreignDraft())
+            repository.applyRate(id, Pence(1044), BigDecimal("0.83483"))
+            repository.update(id, draft(amount = 0, merchant = "Paul"))
+
+            val stored = repository.findById(id)!!
+            assertThat(stored.merchant).isEqualTo("Paul")
+            assertThat(stored.amount).isEqualTo(Pence(1044))
+            assertThat(stored.gbpRate).isEqualTo(BigDecimal("0.83483"))
+        }
+
+    @Test fun `a foreign capture is still a duplicate after its GBP amount arrives`() =
+        runTest {
+            val id = repository.add(foreignDraft())
+            repository.applyRate(id, Pence(1044), BigDecimal("0.83483"))
+            val at = Instant.fromEpochMilliseconds(900)
+
+            assertThat(repository.notificationTransactionExists(euros, "Coffee", at)).isTrue()
+            assertThat(repository.notificationTransactionExists(Money(1044, "GBP"), "Coffee", at)).isFalse()
+            assertThat(repository.notificationTransactionExists(Money(1250, "USD"), "Coffee", at)).isFalse()
         }
 }

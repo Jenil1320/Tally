@@ -59,3 +59,4 @@ elaborates.
 - [0008 — Ship the core; defer SMS/CSV import, biometric, and export](0008-ship-core-defer-rest.md)
 - [0009 — Auto-capture spending from payment notifications](0009-notification-ingestion.md)
 - [0010 — Log your share of an eating-out bill, as a footnote](0010-eating-out-share.md)
+- [0011 — Capture payments in every currency, with a GBP amount](0011-foreign-currency-capture.md)

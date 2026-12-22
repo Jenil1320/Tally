@@ -28,6 +28,10 @@ import com.tally.ui.theme.TallyTheme
  * @property amount the full amount paid. This is what cash flow counts.
  * @property share the user's own share, only when it is smaller than [amount]
  *   (a shared meal). Shown as a footnote under the amount; null otherwise.
+ * @property original what was charged in another currency (`EUR 12.50`), or null
+ *   for a GBP payment. Shown under the GBP amount.
+ * @property awaitingRate true when there is no GBP amount yet. The row then leads
+ *   with [original], so it never shows a false £0.00.
  */
 data class TransactionRowUi(
     val id: String,
@@ -37,6 +41,8 @@ data class TransactionRowUi(
     val colorIndex: Int?,
     val subtitle: String,
     val share: Pence? = null,
+    val original: String? = null,
+    val awaitingRate: Boolean = false,
 )
 
 /**
@@ -92,7 +98,15 @@ fun TTransactionRow(
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                TNum(amount = item.amount)
+                if (item.awaitingRate) {
+                    TText(text = item.original.orEmpty(), style = TallyTheme.typography.numericMedium, maxLines = 1)
+                    TText(text = "GBP to follow", style = TallyTheme.typography.caption, color = colors.textLo)
+                } else {
+                    TNum(amount = item.amount)
+                    item.original?.let { original ->
+                        TText(text = original, style = TallyTheme.typography.numericSmall, color = colors.textLo, maxLines = 1)
+                    }
+                }
                 item.share?.let { share ->
                     Row(
                         modifier = Modifier.padding(top = 2.dp),

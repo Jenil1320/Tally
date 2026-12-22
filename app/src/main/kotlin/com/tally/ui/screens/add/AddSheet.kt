@@ -253,6 +253,14 @@ private fun AmountBlock(
             color = amountColor,
             modifier = Modifier.padding(top = 6.dp),
         )
+        state.originalLabel?.let { label ->
+            TText(
+                text = label,
+                style = TallyTheme.typography.numericSmall,
+                color = colors.textLo,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
     }
 }
 
