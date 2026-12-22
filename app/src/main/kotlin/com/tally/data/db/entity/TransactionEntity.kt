@@ -17,6 +17,11 @@ import androidx.room.PrimaryKey
  * - `smsRaw` holds the original bank SMS; it is encrypted at rest from M4 and is
  *   excluded from any future cloud-sync payload (PRIVACY). Null in v1.
  * - Deleting a category nulls the FK rather than cascading away spend history.
+ * - `myShare` (schema v2) is the part of `amount` that is the user's own spend,
+ *   in pence. Null means "all of it" — every row from before v2 stays null.
+ * - `originalAmount` and `originalCurrency` (schema v3) are what was charged, in
+ *   the currency's minor units, for a payment that was not in GBP. `gbpRate` is
+ *   the rate that gave `amount`, as exact decimal text. All null for GBP.
  */
 @Entity(
     tableName = "transactions",
@@ -45,4 +50,8 @@ data class TransactionEntity(
     val source: String,
     val smsRaw: String?,
     val deletedAt: Long?,
+    val myShare: Long? = null,
+    val originalAmount: Long? = null,
+    val originalCurrency: String? = null,
+    val gbpRate: String? = null,
 )

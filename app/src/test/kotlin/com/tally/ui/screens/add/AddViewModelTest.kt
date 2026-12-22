@@ -1,10 +1,12 @@
 package com.tally.ui.screens.add
 
 import com.google.common.truth.Truth.assertThat
+import com.tally.core.money.Money
 import com.tally.core.money.Pence
 import com.tally.core.time.FakeClock
 import com.tally.domain.model.Category
 import com.tally.domain.model.NewTransaction
+import com.tally.domain.model.TransactionSource
 import com.tally.fakes.FakeCategoryRepository
 import com.tally.fakes.FakeMerchantRuleStore
 import com.tally.fakes.FakeTransactionRepository
@@ -16,6 +18,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
+import java.math.BigDecimal
 
 class AddViewModelTest {
     @JvmField
@@ -139,6 +142,137 @@ class AddViewModelTest {
             assertThat(all.map { it.merchant }.toSet()).containsExactly("Pret")
         }
 
+    private fun AddViewModel.enter(
+        pence: Int,
+        merchant: String = "Dishoom",
+    ) {
+        pence.toString().forEach { onDigit(it.digitToInt()) }
+        onMerchantChange(merchant)
+    }
+
+    @Test fun `eating out asks for a share and other categories do not`() {
+        val vm = viewModel()
+        vm.onCategorySelected("c1")
+        assertThat(vm.uiState.value.asksForShare).isTrue()
+        vm.onCategorySelected("c2")
+        assertThat(vm.uiState.value.asksForShare).isFalse()
+    }
+
+    @Test fun `half and a third use remainder-safe pence`() {
+        val vm = viewModel()
+        vm.onCategorySelected("c1")
+        vm.enter(3841) // 38.41
+        vm.onShareChoice(ShareChoice.Half)
+        assertThat(vm.uiState.value.myShare).isEqualTo(Pence(1921)) // the extra penny stays with the user
+        vm.onShareChoice(ShareChoice.Third)
+        assertThat(vm.uiState.value.myShare).isEqualTo(Pence(1281))
+        vm.onShareChoice(ShareChoice.All)
+        assertThat(vm.uiState.value.myShare).isNull()
+    }
+
+    @Test fun `custom share is typed on the keypad and capped at the amount paid`() {
+        val vm = viewModel()
+        vm.onCategorySelected("c1")
+        vm.enter(4000)
+        vm.onShareChoice(ShareChoice.Custom)
+        assertThat(vm.uiState.value.activeField).isEqualTo(AmountField.Share)
+        vm.onDigit(1)
+        vm.onDigit(2)
+        vm.onDigit(5)
+        vm.onDigit(0)
+        assertThat(vm.uiState.value.myShare).isEqualTo(Pence(1250))
+        assertThat(vm.uiState.value.amountPence).isEqualTo(4000) // the total did not move
+        repeat(3) { vm.onDigit(9) }
+        assertThat(vm.uiState.value.myShare).isEqualTo(Pence(4000)) // capped at what was paid
+    }
+
+    @Test fun `custom share must be entered before saving`() {
+        val vm = viewModel()
+        vm.onCategorySelected("c1")
+        vm.enter(4000)
+        assertThat(vm.uiState.value.canSave).isTrue()
+        vm.onShareChoice(ShareChoice.Custom)
+        assertThat(vm.uiState.value.canSave).isFalse()
+        vm.onDigit(0) // an explicit zero share is allowed
+        assertThat(vm.uiState.value.canSave).isTrue()
+    }
+
+    @Test fun `saving an eating out entry stores the share and keeps the amount paid`() =
+        runTest {
+            val vm = viewModel()
+            vm.onCategorySelected("c1")
+            vm.enter(6000)
+            vm.onShareChoice(ShareChoice.Half)
+            vm.save { }
+            val stored = transactions.observeAll().first().single()
+            assertThat(stored.amount).isEqualTo(Pence(6000))
+            assertThat(stored.myShare).isEqualTo(Pence(3000))
+        }
+
+    @Test fun `a share is dropped when the category is not eating out`() =
+        runTest {
+            val vm = viewModel()
+            vm.onCategorySelected("c1")
+            vm.enter(6000, merchant = "Taxi")
+            vm.onShareChoice(ShareChoice.Half)
+            vm.onCategorySelected("c2")
+            vm.save { }
+            assertThat(transactions.observeAll().first().single().myShare).isNull()
+        }
+
+    @Test fun `editing loads the saved share and can change it`() =
+        runTest {
+            val id =
+                transactions.add(
+                    NewTransaction(
+                        Pence(6000),
+                        "Dishoom",
+                        occurredAt = Instant.fromEpochMilliseconds(900),
+                        categoryId = "c1",
+                        myShare = Pence(1700),
+                    ),
+                )
+            val vm = viewModel()
+            vm.start(id)
+            assertThat(vm.uiState.value.shareChoice).isEqualTo(ShareChoice.Custom)
+            assertThat(vm.uiState.value.myShare).isEqualTo(Pence(1700))
+            vm.onShareChoice(ShareChoice.Half)
+            vm.save { }
+            assertThat(transactions.observeAll().first().single().myShare).isEqualTo(Pence(3000))
+        }
+
+    @Test fun `editing recognises an even split`() =
+        runTest {
+            val id =
+                transactions.add(
+                    NewTransaction(Pence(6000), "Dishoom", Instant.fromEpochMilliseconds(900), categoryId = "c1", myShare = Pence(3000)),
+                )
+            val vm = viewModel()
+            vm.start(id)
+            assertThat(vm.uiState.value.shareChoice).isEqualTo(ShareChoice.Half)
+        }
+
+    @Test fun `editing an auto-captured payment keeps it marked as auto-captured`() =
+        runTest {
+            val id =
+                transactions.add(
+                    NewTransaction(
+                        Pence(485),
+                        "Pret",
+                        occurredAt = Instant.fromEpochMilliseconds(900),
+                        categoryId = "c1",
+                        source = TransactionSource.NOTIFICATION,
+                    ),
+                )
+            val vm = viewModel()
+            vm.start(id)
+            vm.onNoteChange("with Sam")
+            vm.save { }
+            val stored = transactions.observeAll().first().single()
+            assertThat(stored.source).isEqualTo(TransactionSource.NOTIFICATION)
+            assertThat(stored.note).isEqualTo("with Sam")
+        }
+
     @Test fun `a selected date is applied on save`() =
         runTest {
             val vm = viewModel()
@@ -149,5 +283,42 @@ class AddViewModelTest {
             val stored = transactions.observeAll().first().first()
             val year = stored.occurredAt.toLocalDateTime(TimeZone.currentSystemDefault()).year
             assertThat(year).isEqualTo(2020)
+        }
+
+    private suspend fun addForeign() =
+        transactions.add(
+            NewTransaction(
+                amount = Pence.ZERO,
+                merchant = "Paul",
+                occurredAt = Instant.fromEpochMilliseconds(500),
+                categoryId = "c2",
+                source = TransactionSource.NOTIFICATION,
+                original = Money(1250, "EUR"),
+            ),
+        )
+
+    @Test fun `a foreign payment shows what was charged and the rate`() =
+        runTest {
+            val id = addForeign()
+            transactions.applyRate(id, Pence(1044), BigDecimal("0.83483"))
+            val vm = viewModel()
+            vm.start(id)
+            assertThat(vm.uiState.value.amountPence).isEqualTo(1044)
+            assertThat(vm.uiState.value.originalLabel).isEqualTo("EUR 12.50 at 0.83483")
+        }
+
+    @Test fun `a payment that waits for a rate can be edited and still waits`() =
+        runTest {
+            val id = addForeign()
+            val vm = viewModel()
+            vm.start(id)
+            assertThat(vm.uiState.value.originalLabel).isEqualTo("EUR 12.50, GBP to follow")
+            vm.onNoteChange("breakfast")
+            assertThat(vm.uiState.value.canSave).isTrue()
+            vm.save {}
+
+            val saved = transactions.findById(id)!!
+            assertThat(saved.note).isEqualTo("breakfast")
+            assertThat(saved.awaitingRate).isTrue()
         }
 }
