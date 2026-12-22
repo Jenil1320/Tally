@@ -1,48 +1,38 @@
 package com.tally.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 
 /**
- * The Tally theme root. Wrap the whole app (and every Compose preview / screen-
- * shot test) in this. It:
- *
- *  - resolves the [TallyColors] for the chosen [jewel];
- *  - builds the Geist [TallyTypography] from bundled assets;
- *  - publishes Tally's tokens via composition locals (read through [TallyTheme]);
- *  - publishes [LocalReduceMotion], which follows the system "remove animations"
- *    setting (screenshot tests pass `reduceMotion = true`);
- *  - bridges to a Material 3 [darkColorScheme] so any stock M3 component that
- *    slips in still lands on Tally's palette rather than purple.
- *
- * There is no light scheme — Tally is dark-only by constitution (N1).
+ * The theme root. Wrap the whole app (and every preview and screenshot test) in it.
+ * It publishes the app's tokens, read through [TallyTheme], and [LocalReduceMotion].
+ * It also maps the colours to Material 3, for the few stock parts the app uses (the
+ * date picker, dialogs and sheets).
  */
 @Composable
 fun TallyTheme(
-    jewel: Jewel = Jewel.Default,
+    dark: Boolean = isSystemInDarkTheme(),
     reduceMotion: Boolean = rememberSystemReduceMotion(),
     content: @Composable () -> Unit,
 ) {
-    val colors = remember(jewel) { tallyColors(jewel) }
+    val colors = if (dark) darkColors else lightColors
     val typography = rememberTallyTypography()
-    val shapes = remember { TallyShapes() }
-    val spacing = remember { TallySpacing() }
     val materialScheme = remember(colors) { colors.toMaterialColorScheme() }
     val materialTypography = remember(typography) { typography.toMaterialTypography() }
 
     CompositionLocalProvider(
         LocalTallyColors provides colors,
         LocalTallyTypography provides typography,
-        LocalTallyShapes provides shapes,
-        LocalTallySpacing provides spacing,
         LocalReduceMotion provides reduceMotion,
-        LocalContentColor provides colors.textHi,
+        LocalContentColor provides colors.ink,
     ) {
         MaterialTheme(
             colorScheme = materialScheme,
@@ -63,45 +53,49 @@ object TallyTheme {
     val typography: TallyTypography
         @Composable @ReadOnlyComposable
         get() = LocalTallyTypography.current
-    val shapes: TallyShapes
-        @Composable @ReadOnlyComposable
-        get() = LocalTallyShapes.current
-    val spacing: TallySpacing
-        @Composable @ReadOnlyComposable
-        get() = LocalTallySpacing.current
+    val shapes: TallyShapes = TallyShapes()
+    val spacing: TallySpacing = TallySpacing()
 }
 
 private fun TallyColors.toMaterialColorScheme() =
-    darkColorScheme(
-        primary = accent,
-        onPrimary = onAccent,
-        primaryContainer = accentDim,
-        onPrimaryContainer = textHi,
-        secondary = accentDim,
-        onSecondary = onAccent,
-        background = bg0,
-        onBackground = textHi,
-        surface = bg1,
-        onSurface = textHi,
-        surfaceVariant = bg2,
-        onSurfaceVariant = textMid,
-        surfaceContainer = bg2,
-        surfaceContainerHigh = bg3,
-        error = danger,
-        onError = onAccent,
-        outline = line,
-        outlineVariant = lineSoft,
+    (if (isDark) darkColorScheme() else lightColorScheme()).copy(
+        primary = gauge,
+        onPrimary = onGauge,
+        primaryContainer = tint,
+        onPrimaryContainer = onTint,
+        secondary = gauge,
+        onSecondary = onGauge,
+        secondaryContainer = tint,
+        onSecondaryContainer = onTint,
+        background = ground,
+        onBackground = ink,
+        surface = card,
+        onSurface = ink,
+        surfaceVariant = line,
+        onSurfaceVariant = mid,
+        surfaceContainerLowest = card,
+        surfaceContainerLow = card,
+        surfaceContainer = card,
+        surfaceContainerHigh = card,
+        surfaceContainerHighest = line,
+        surfaceTint = card,
+        error = bad,
+        onError = card,
+        outline = mid,
+        outlineVariant = line,
     )
 
 private fun TallyTypography.toMaterialTypography() =
     Typography(
-        headlineSmall = headline,
-        titleLarge = headline,
-        titleMedium = bodyStrong,
-        bodyLarge = body,
-        bodyMedium = body,
-        bodySmall = caption,
-        labelLarge = label,
-        labelMedium = label,
-        labelSmall = caption,
+        headlineLarge = title,
+        headlineSmall = title,
+        titleLarge = title,
+        titleMedium = row,
+        titleSmall = support,
+        bodyLarge = text,
+        bodyMedium = text,
+        bodySmall = support,
+        labelLarge = row,
+        labelMedium = support,
+        labelSmall = support,
     )

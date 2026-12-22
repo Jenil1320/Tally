@@ -2,10 +2,13 @@ package com.tally.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
@@ -15,24 +18,31 @@ import com.tally.domain.model.Transaction
 import com.tally.domain.model.TransactionSource
 import com.tally.ui.components.TBarItem
 import com.tally.ui.components.TBottomBar
+import com.tally.ui.components.TSheetBody
+import com.tally.ui.components.TUndoBar
+import com.tally.ui.model.toRowUi
 import com.tally.ui.navigation.topLevelDestinations
 import com.tally.ui.screens.accounts.AccountsContent
 import com.tally.ui.screens.accounts.accountsState
+import com.tally.ui.screens.home.HomeActions
 import com.tally.ui.screens.home.HomeContent
 import com.tally.ui.screens.home.homeState
-import com.tally.ui.screens.report.CategoryPick
+import com.tally.ui.screens.report.ReportBy
 import com.tally.ui.screens.report.ReportContent
 import com.tally.ui.screens.report.ReportView
 import com.tally.ui.screens.report.reportState
 import com.tally.ui.screens.settings.CategoryLimitRow
+import com.tally.ui.screens.settings.LimitEditor
 import com.tally.ui.screens.settings.SettingsActions
 import com.tally.ui.screens.settings.SettingsContent
 import com.tally.ui.screens.settings.SettingsUiState
+import com.tally.ui.screens.settings.ThemeList
 import com.tally.ui.screens.transactions.ActivityActions
 import com.tally.ui.screens.transactions.TransactionDay
 import com.tally.ui.screens.transactions.TransactionsContent
 import com.tally.ui.screens.transactions.TransactionsUiState
 import com.tally.ui.theme.TallyTheme
+import com.tally.ui.theme.ThemeChoice
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -40,46 +50,73 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * Whole-screen goldens, with the bottom bar so the layout reads as the user sees
- * it. The states come from the real state builders over one sample month, so a
- * wording or arithmetic change shows here too. Look at the PNGs when the design
- * changes; a diff here is a visible change to a screen.
+ * Whole-screen goldens in the light and the dark theme, with the bottom bar, so the
+ * layout reads as the user sees it. The states come from the real state builders over
+ * one sample month, so a change in wording or arithmetic shows here too. Look at the
+ * PNGs when the design changes; a diff here is a visible change to a screen.
  */
 class ScreensScreenshotTest {
     @get:Rule
     val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_6)
 
-    private fun homeOf(transactions: List<Transaction> = sampleLedger) =
-        homeState(
-            transactions,
-            sampleCategories,
-            sampleToday,
-            TimeZone.UTC,
-        )
+    private val limits = mapOf("gro" to Pence(25_000), "eat" to Pence(12_000), "trn" to Pence(15_000))
 
-    private fun reportOf(pick: CategoryPick? = null) =
+    private fun homeOf(
+        transactions: List<Transaction> = sampleLedger,
+        limits: Map<String, Pence> = this.limits,
+    ) = homeState(transactions, sampleCategories, limits, sampleToday, TimeZone.UTC)
+
+    private fun reportOf(by: ReportBy) =
         reportState(
             sampleLedger,
             sampleCategories,
-            limits = mapOf("eat" to Pence(12_000), "gro" to Pence(25_000)),
-            view = ReportView(LocalDate(2026, 10, 1), sampleToday, pick),
-            timeZone = TimeZone.UTC,
+            limits,
+            ReportView(LocalDate(2026, 10, 1), sampleToday, by),
+            TimeZone.UTC,
         )
 
-    @Test
-    fun home() = paparazzi.snapshot { Frame(selected = 0) { HomeContent(homeOf(), {}, {}, {}) } }
+    /** [selected] is null for a screen without the bottom bar. */
+    private fun inBothThemes(
+        selected: Int?,
+        content: @Composable BoxScope.() -> Unit,
+    ) {
+        paparazzi.snapshot(name = "light") { Frame(selected, dark = false, content = content) }
+        paparazzi.snapshot(name = "dark") { Frame(selected, dark = true, content = content) }
+    }
+
+    private fun largestText() = paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(fontScale = 2f))
 
     @Test
-    fun homeEmpty() = paparazzi.snapshot { Frame(selected = 0) { HomeContent(homeOf(emptyList()), {}, {}, {}) } }
+    fun home() = inBothThemes(selected = 0) { HomeContent(homeOf(), accessGranted = true, actions = HomeActions()) }
 
     @Test
-    fun homeLargeFont() {
-        paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_4A.copy(fontScale = 1.5f))
-        paparazzi.snapshot { Frame(selected = 0) { HomeContent(homeOf(), {}, {}, {}) } }
+    fun homeFirstUse() = inBothThemes(selected = 0) { HomeContent(homeOf(emptyList()), accessGranted = false, actions = HomeActions()) }
+
+    @Test
+    fun homeWithNoLimits() =
+        paparazzi.snapshot {
+            Frame(selected = 0) { HomeContent(homeOf(limits = emptyMap()), accessGranted = true, actions = HomeActions()) }
+        }
+
+    @Test
+    fun homeLargestText() {
+        largestText()
+        paparazzi.snapshot { Frame(selected = 0) { HomeContent(homeOf(), accessGranted = true, actions = HomeActions()) } }
     }
 
     @Test
-    fun activity() = paparazzi.snapshot { Frame(selected = 1) { TransactionsContent(sampleActivity, ActivityActions()) } }
+    fun activity() = inBothThemes(selected = 1) { TransactionsContent(sampleActivity, ActivityActions()) }
+
+    @Test
+    fun activityAfterDelete() =
+        inBothThemes(selected = 1) {
+            TransactionsContent(sampleActivity.copy(days = sampleActivity.days.filter { it.label != "Yesterday" }), ActivityActions())
+            TUndoBar(
+                message = "Fabric, £27.50 deleted",
+                onUndo = {},
+                modifier = Modifier.align(Alignment.BottomCenter).padding(TallyTheme.spacing.screen),
+            )
+        }
 
     @Test
     fun activitySearchWithNoMatch() =
@@ -88,31 +125,28 @@ class ScreensScreenshotTest {
         }
 
     @Test
-    fun accounts() =
-        paparazzi.snapshot {
-            Frame(selected = 2) {
-                AccountsContent(accountsState(sampleLedger, true, sampleToday, TimeZone.UTC), accessGranted = true, onOpenSettings = {})
-            }
-        }
-
-    @Test
-    fun accountsNeedsAccess() =
-        paparazzi.snapshot {
-            Frame(selected = 2) {
-                AccountsContent(accountsState(sampleLedger, true, sampleToday, TimeZone.UTC), accessGranted = false, onOpenSettings = {})
-            }
-        }
-
-    @Test
-    fun report() {
-        paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(screenHeight = 3000))
-        paparazzi.snapshot { Frame(selected = 3) { ReportContent(reportOf(), {}, {}, {}) } }
+    fun activityLargestText() {
+        largestText()
+        paparazzi.snapshot { Frame(selected = 1) { TransactionsContent(sampleActivity, ActivityActions()) } }
     }
 
     @Test
-    fun reportOneCategory() {
-        paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(screenHeight = 3000))
-        paparazzi.snapshot { Frame(selected = 3) { ReportContent(reportOf(CategoryPick("eat")), {}, {}, {}) } }
+    fun accounts() = inBothThemes(selected = 2) { AccountsContent(sampleAccounts, accessGranted = true, onStartRecording = {}) }
+
+    @Test
+    fun accountsNotRecording() =
+        paparazzi.snapshot { Frame(selected = 2) { AccountsContent(sampleAccounts, accessGranted = false, onStartRecording = {}) } }
+
+    @Test
+    fun reportByCategory() = inBothThemes(selected = 3) { ReportContent(reportOf(ReportBy.Categories), {}, {}, {}) }
+
+    @Test
+    fun reportByAccount() = inBothThemes(selected = 3) { ReportContent(reportOf(ReportBy.Accounts), {}, {}, {}) }
+
+    @Test
+    fun reportLargestText() {
+        paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(fontScale = 2f, screenHeight = 3600))
+        paparazzi.snapshot { Frame(selected = 3) { ReportContent(reportOf(ReportBy.Categories), {}, {}, {}) } }
     }
 
     @Test
@@ -120,24 +154,34 @@ class ScreensScreenshotTest {
         val state =
             SettingsUiState(
                 captureEnabled = true,
-                limitRows =
-                    sampleCategories.map {
-                        CategoryLimitRow(it.id, it.name, it.colorIndex, if (it.id == "eat") "120" else "")
-                    },
+                limitRows = sampleCategories.map { CategoryLimitRow(it.id, it.name, it.colorIndex, limits[it.id]) },
                 loaded = true,
             )
-        paparazzi.snapshot { Frame(selected = null) { SettingsContent(state, accessGranted = false, actions = SettingsActions()) } }
+        inBothThemes(selected = null) { SettingsContent(state, accessGranted = true, actions = SettingsActions()) }
     }
+
+    @Test
+    fun limitSheet() =
+        inBothThemes(selected = null) {
+            TSheetBody(title = "Groceries limit") { LimitEditor(limit = Pence(25_000), onDone = {}) }
+        }
+
+    @Test
+    fun themeSheet() =
+        paparazzi.snapshot {
+            Frame(selected = null) { TSheetBody(title = "Theme") { ThemeList(selected = ThemeChoice.Phone, onPick = {}) } }
+        }
 }
 
-/** [selected] is null for a screen without the bottom bar. */
+/** A phone screen in one theme. [selected] is null for a screen without the bottom bar. */
 @Composable
 internal fun Frame(
     selected: Int?,
-    content: @Composable () -> Unit,
+    dark: Boolean = false,
+    content: @Composable BoxScope.() -> Unit,
 ) {
-    TallyTheme(reduceMotion = true) {
-        Column(modifier = Modifier.fillMaxSize().background(TallyTheme.colors.bg0).statusBarsPadding()) {
+    TallyTheme(dark = dark, reduceMotion = true) {
+        Column(modifier = Modifier.fillMaxSize().background(TallyTheme.colors.ground).statusBarsPadding()) {
             Box(modifier = Modifier.weight(1f)) { content() }
             if (selected != null) {
                 TBottomBar(
@@ -159,7 +203,7 @@ internal val sampleCategories =
         Category("rent", "Rent", 9, true, 4),
     )
 
-private val sampleToday = LocalDate(2026, 10, 21)
+internal val sampleToday = LocalDate(2026, 10, 21)
 
 private fun sample(
     day: Int,
@@ -174,7 +218,7 @@ private fun sample(
     return Transaction("$month-$day-$merchant", Pence(amount), merchant, null, categoryId, at, at, source, myShare?.let(::Pence))
 }
 
-private val sampleLedger: List<Transaction> =
+internal val sampleLedger: List<Transaction> =
     buildList {
         add(sample(21, "Dishoom Shoreditch", 3_840, "eat", myShare = 1_920))
         add(sample(21, "Sainsbury's Local", 1_265, "gro"))
@@ -192,11 +236,10 @@ private val sampleLedger: List<Transaction> =
         add(sample(9, "Sainsbury's Local", 40_000, "gro", month = 9))
     }
 
+private val sampleAccounts = accountsState(sampleLedger, recording = true, today = sampleToday, timeZone = TimeZone.UTC)
+
 private val sampleActivity =
-    homeState(sampleLedger, sampleCategories, sampleToday, TimeZone.UTC).recent.map {
-        // Activity shows the time, because the day is in the group title.
-        it.copy(subtitle = it.subtitle.replaceAfter(", ", "18:42"))
-    }.let { rows ->
+    sampleLedger.map { payment -> payment.toRowUi(sampleCategories.find { it.id == payment.categoryId }) }.let { rows ->
         TransactionsUiState(
             days =
                 listOf(
@@ -208,7 +251,7 @@ private val sampleActivity =
                         Pence(412),
                         listOf(
                             rows[4].copy(original = "EUR 4.80"),
-                            rows[4].copy(id = "w", merchant = "Paul", original = "EUR 12.50", awaitingRate = true),
+                            rows[4].copy(id = "w", merchant = "Paul", colorIndex = null, original = "EUR 12.50", awaitingRate = true),
                         ),
                     ),
                 ),

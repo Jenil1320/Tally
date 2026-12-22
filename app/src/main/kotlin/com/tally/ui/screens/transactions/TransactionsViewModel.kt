@@ -9,7 +9,6 @@ import com.tally.domain.repo.CategoryRepository
 import com.tally.domain.repo.TransactionRepository
 import com.tally.ui.components.TransactionRowUi
 import com.tally.ui.model.dayTitle
-import com.tally.ui.model.timeLabel
 import com.tally.ui.model.toRowUi
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,19 +35,19 @@ data class TransactionDay(
 )
 
 /**
- * @property query what the user typed in the search field, or null when it is closed.
+ * @property query what the user typed in the search field.
  * @property days the days that hold a payment matching [query].
  */
 data class TransactionsUiState(
     val days: List<TransactionDay> = emptyList(),
-    val query: String? = null,
+    val query: String = "",
     val loaded: Boolean = false,
 )
 
 /**
  * Observes all transactions, grouped by day (newest first) and joined with their
- * categories. While search is open, only payments whose merchant, category or note
- * contains the typed text are shown.
+ * categories. When the user types a search, only payments whose shop, category or
+ * note contains the text are shown.
  */
 @HiltViewModel
 class TransactionsViewModel
@@ -66,10 +65,9 @@ class TransactionsViewModel
             today.value = clock.now().toLocalDateTime(timeZone).date
         }
 
-        private val query = MutableStateFlow<String?>(null)
+        private val query = MutableStateFlow("")
 
-        /** Opens the search field ("") or closes it (null), or follows what is typed. */
-        fun onQueryChange(value: String?) {
+        fun onQueryChange(value: String) {
             query.value = value
         }
 
@@ -91,16 +89,7 @@ class TransactionsViewModel
                                 key = date.toString(),
                                 label = dayTitle(date, todayDate),
                                 total = dayTransactions.fold(Pence.ZERO) { acc, t -> acc + t.amount },
-                                items =
-                                    dayTransactions.map { transaction ->
-                                        val category = byId[transaction.categoryId]
-                                        transaction.toRowUi(
-                                            category = category,
-                                            subtitle =
-                                                "${category?.name ?: "Uncategorised"}, " +
-                                                    transaction.occurredAt.timeLabel(timeZone),
-                                        )
-                                    },
+                                items = dayTransactions.map { it.toRowUi(byId[it.categoryId]) },
                             )
                         }
                 TransactionsUiState(days = days, query = typed, loaded = true)
@@ -108,9 +97,9 @@ class TransactionsViewModel
     }
 
 private fun Transaction.matches(
-    typed: String?,
+    typed: String,
     categoryName: String?,
 ): Boolean {
-    val text = typed?.trim().orEmpty()
+    val text = typed.trim()
     return text.isEmpty() || listOfNotNull(merchant, categoryName, note).any { it.contains(text, ignoreCase = true) }
 }

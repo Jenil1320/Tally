@@ -24,10 +24,10 @@ Every PR's description must confirm:
 
 ## Style
 
-- Composables are prefixed `T` (`TRow`, `TNum`, `TCatDot`, …). This matches the design canvas and helps grep.
+- Composables are prefixed `T` (`TRow`, `TNum`, `TCard`, …). This matches the design canvas and helps grep.
 - All money is `Pence` (a `@JvmInline value class` wrapping `Long`). No `Double` or `Float` in any package under `core/money/`, `data/`, or `domain/`. detekt enforces this.
-- An amount that stands on its own renders through `TNum` (Geist with tabular figures). Never write `Text("£${n}")`. An amount inside a sentence comes from `ui/model/Wording.kt`.
-- Screens follow [ADR-0013](docs/DECISIONS/0013-quiet-redesign.md): no cards, dividers, bars, capital labels or footnotes. The accent colour is only for the main action.
+- An amount that stands on its own renders through `TNum` (Figtree with tabular figures). Never write `Text("£${n}")`. An amount inside a sentence comes from `ui/model/Wording.kt`.
+- Screens follow [ADR-0013](docs/DECISIONS/0013-new-design.md): rows in cards, one main action, and no dividers, accent bars, capital labels or footnotes. Check a new screen in both themes and at twice the normal font size.
 - One file per use case in `domain/usecase/`. Each is one `suspend operator fun invoke(...)` plus its types.
 
 ## Commit messages

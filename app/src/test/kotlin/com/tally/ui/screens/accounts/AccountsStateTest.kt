@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tally.core.money.Pence
 import com.tally.domain.model.Transaction
 import com.tally.domain.model.TransactionSource
+import com.tally.ui.model.SourceSpend
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -20,9 +21,9 @@ class AccountsStateTest {
     }
 
     private fun state(vararg transactions: Transaction) =
-        accountsState(transactions.toList(), captureEnabled = true, today = LocalDate(2026, 10, 6), timeZone = TimeZone.UTC)
+        accountsState(transactions.toList(), recording = true, today = LocalDate(2026, 10, 6), timeZone = TimeZone.UTC)
 
-    @Test fun `counts only this month's Google Pay payments`() {
+    @Test fun `shows this month's payments for each way they arrived`() {
         val s =
             state(
                 tx("2026-10-05", 1_200, TransactionSource.NOTIFICATION),
@@ -30,11 +31,14 @@ class AccountsStateTest {
                 tx("2026-10-03", 9_000, TransactionSource.MANUAL),
                 tx("2026-09-30", 7_000, TransactionSource.NOTIFICATION),
             )
-        assertThat(s.googlePayTotal).isEqualTo(Pence(1_500))
-        assertThat(s.sentence).isEqualTo("Paid with Google Pay in October, in 2 payments.")
+        assertThat(s.sources)
+            .containsExactly(
+                SourceSpend(TransactionSource.NOTIFICATION, 2, Pence(1_500)),
+                SourceSpend(TransactionSource.MANUAL, 1, Pence(9_000)),
+            ).inOrder()
     }
 
-    @Test fun `says so when there are none`() {
-        assertThat(state().sentence).isEqualTo("Nothing paid with Google Pay in October yet.")
+    @Test fun `Google Pay is there with no payments too`() {
+        assertThat(state().sources).containsExactly(SourceSpend(TransactionSource.NOTIFICATION, 0, Pence.ZERO))
     }
 }

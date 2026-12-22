@@ -1,58 +1,63 @@
 package com.tally.ui.screens.settings
 
 import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tally.core.money.Pence
+import com.tally.ui.components.TButton
+import com.tally.ui.components.TButtonKind
+import com.tally.ui.components.TCard
+import com.tally.ui.components.TCategoryTile
+import com.tally.ui.components.TGroup
 import com.tally.ui.components.TIconButton
 import com.tally.ui.components.TIcons
+import com.tally.ui.components.TKeypad
+import com.tally.ui.components.TNum
+import com.tally.ui.components.TNumSize
+import com.tally.ui.components.TPick
 import com.tally.ui.components.TRow
-import com.tally.ui.components.TScreenHeader
-import com.tally.ui.components.TSectionHeader
-import com.tally.ui.components.TTextField
+import com.tally.ui.components.TScreen
+import com.tally.ui.components.TScreenTitle
+import com.tally.ui.components.TSheet
+import com.tally.ui.components.TSwitchRow
+import com.tally.ui.components.TText
+import com.tally.ui.model.inWords
+import com.tally.ui.model.label
 import com.tally.ui.theme.TallyTheme
+import com.tally.ui.theme.ThemeChoice
+import kotlinx.coroutines.launch
 
 /** What the Settings screen can ask for, so [SettingsContent] can be drawn without a ViewModel. */
 internal data class SettingsActions(
     val onBack: () -> Unit = {},
     val onReminderToggle: (Boolean) -> Unit = {},
     val onCaptureToggle: (Boolean) -> Unit = {},
-    val onOpenAccessSettings: () -> Unit = {},
-    val onLimitChange: (String, String) -> Unit = { _, _ -> },
+    val onLimitChange: (String, Pence?) -> Unit = { _, _ -> },
+    val onThemeChange: (ThemeChoice) -> Unit = {},
 )
 
-/** Settings: the two switches and the monthly limits. Opens from Home and goes back there. */
+/** Settings: the two switches, the monthly limits and the theme. Opens from Home and goes back there. */
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
@@ -61,53 +66,21 @@ fun SettingsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-
     val accessGranted = rememberNotificationAccess()
 
-    // On Android 13+ the reminder needs POST_NOTIFICATIONS; ask only when the
-    // user turns the reminder on (contextual permission per the constitution).
+    // The reminder is a notification, so ask for the permission when the user turns it on.
     val reminderPermissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
             viewModel.setReminderEnabled(true)
         }
 
     fun onReminderToggle(enabled: Boolean) {
-        if (!enabled) {
-            viewModel.setReminderEnabled(false)
-            return
-        }
-        val needsPermission =
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                PackageManager.PERMISSION_GRANTED
-        if (needsPermission) {
+        if (enabled && needsPostPermission(context)) {
             reminderPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            viewModel.setReminderEnabled(true)
+            viewModel.setReminderEnabled(enabled)
         }
     }
-
-    // Capture also posts confirmation notifications, so ensure POST_NOTIFICATIONS
-    // first; once that resolves, send the user to grant the separate, essential
-    // "Notification access" (which lets Tally read Google Pay's notifications).
-    val capturePermissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-            if (!accessGranted) openNotificationAccessSettings(context)
-        }
-
-    fun onCaptureToggle(enabled: Boolean) {
-        viewModel.setCaptureEnabled(enabled)
-        if (!enabled) return
-        val needsPost =
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                PackageManager.PERMISSION_GRANTED
-        when {
-            needsPost -> capturePermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            !accessGranted -> openNotificationAccessSettings(context)
-        }
-    }
-
     SettingsContent(
         state = state,
         accessGranted = accessGranted,
@@ -115,9 +88,9 @@ fun SettingsScreen(
             SettingsActions(
                 onBack = onBack,
                 onReminderToggle = ::onReminderToggle,
-                onCaptureToggle = ::onCaptureToggle,
-                onOpenAccessSettings = { openNotificationAccessSettings(context) },
+                onCaptureToggle = rememberRecordingSwitch(accessGranted, viewModel::setCaptureEnabled),
                 onLimitChange = viewModel::setCategoryLimit,
+                onThemeChange = viewModel::setTheme,
             ),
         modifier = modifier,
     )
@@ -131,113 +104,109 @@ internal fun SettingsContent(
     modifier: Modifier = Modifier,
 ) {
     val colors = TallyTheme.colors
-    Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .background(colors.bg0)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(vertical = TallyTheme.spacing.screenPadding),
-        verticalArrangement = Arrangement.spacedBy(TallyTheme.spacing.group),
-    ) {
-        TScreenHeader(
+    var limitFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var choosingTheme by rememberSaveable { mutableStateOf(false) }
+    TScreen(modifier = modifier.navigationBarsPadding()) {
+        TScreenTitle(
             title = "Settings",
             leading = { TIconButton(icon = TIcons.Back, contentDescription = "Back", onClick = actions.onBack) },
         )
-        Column {
-            val blocked = state.captureEnabled && !accessGranted
-            SwitchRow(
+        if (!state.loaded) return@TScreen
+        TCard {
+            TSwitchRow(
                 title = "Record Google Pay payments",
-                subtitle = if (blocked) "Needs notification access. Tap to allow it." else "Adds each payment straight away",
-                subtitleColor = if (blocked) colors.warning else colors.textLo,
-                checked = state.captureEnabled,
+                // Off without the phone's permission, because then nothing is recorded.
+                checked = state.captureEnabled && accessGranted,
                 onCheckedChange = actions.onCaptureToggle,
-                onClick = if (blocked) actions.onOpenAccessSettings else null,
             )
-            SwitchRow(
-                title = "Daily reminder",
-                subtitle = "Every day at ${state.reminderTime}",
+            TSwitchRow(
+                title = "Daily reminder at ${state.reminderTime}",
                 checked = state.reminderEnabled,
                 onCheckedChange = actions.onReminderToggle,
             )
         }
-        if (state.limitRows.isNotEmpty()) {
-            Column {
-                TSectionHeader(title = "Monthly limits")
-                state.limitRows.forEach { row -> LimitRow(row = row, onLimitChange = actions.onLimitChange) }
+        TGroup(title = "Monthly limits") {
+            state.limitRows.forEach { row ->
+                TRow(
+                    title = row.name,
+                    tile = { TCategoryTile(row.colorIndex) },
+                    chevron = true,
+                    onClick = { limitFor = row.categoryId },
+                    onClickLabel = "Change the limit",
+                ) { SettingValue(text = row.limit?.inWords() ?: "None", set = row.limit != null) }
+            }
+        }
+        TGroup(title = "App") {
+            TRow(title = "Theme", chevron = true, onClick = { choosingTheme = true }, onClickLabel = "Change the theme") {
+                TText(text = state.theme.label, color = colors.mid)
+            }
+        }
+    }
+    state.limitRows.find { it.categoryId == limitFor }?.let { row ->
+        TSheet(title = "${row.name} limit", onDismiss = { limitFor = null }) { close ->
+            LimitEditor(limit = row.limit) {
+                actions.onLimitChange(row.categoryId, it)
+                close()
+            }
+        }
+    }
+    if (choosingTheme) {
+        TSheet(title = "Theme", onDismiss = { choosingTheme = false }) { close ->
+            ThemeList(selected = state.theme) {
+                actions.onThemeChange(it)
+                close()
             }
         }
     }
 }
 
-/**
- * One category's limit field. The typed text is held here and is not replaced by
- * the saved value, so "2" does not turn into "2.00" while the user types "250".
- * It commits on every valid edit (blank clears).
- */
 @Composable
-private fun LimitRow(
-    row: CategoryLimitRow,
-    onLimitChange: (String, String) -> Unit,
+private fun SettingValue(
+    text: String,
+    set: Boolean,
 ) {
-    var text by remember(row.categoryId) { mutableStateOf(row.limitText) }
-    TRow(title = row.name, dot = TallyTheme.colors.category(row.colorIndex)) {
-        TTextField(
-            value = text,
-            onValueChange = {
-                text = it
-                onLimitChange(row.categoryId, it)
-            },
-            label = "${row.name} limit in pounds",
-            placeholder = "No limit",
-            style = TallyTheme.typography.numericMedium,
-            alignEnd = true,
-            keyboardType = KeyboardType.Decimal,
-            visualTransformation = PoundPrefix,
-            modifier = Modifier.width(120.dp),
-        )
-    }
-}
-
-/** Shows "£" before what the user typed, without storing it. */
-private object PoundPrefix : VisualTransformation {
-    private val afterSymbol =
-        object : OffsetMapping {
-            override fun originalToTransformed(offset: Int) = offset + 1
-
-            override fun transformedToOriginal(offset: Int) = (offset - 1).coerceAtLeast(0)
-        }
-
-    override fun filter(text: AnnotatedString): TransformedText =
-        if (text.isEmpty()) TransformedText(text, OffsetMapping.Identity) else TransformedText(AnnotatedString("£") + text, afterSymbol)
-}
-
-/** A setting that is on or off. [onClick] is for a row that needs the user to do something first. */
-@Composable
-private fun SwitchRow(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    subtitleColor: Color = TallyTheme.colors.textLo,
-    onClick: (() -> Unit)? = null,
-) {
+    val typography = TallyTheme.typography
     val colors = TallyTheme.colors
-    TRow(title = title, subtitle = subtitle, subtitleColor = subtitleColor, onClick = onClick) {
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = Modifier.semantics { contentDescription = title },
-            // White, not green: green is only for the main action of a screen.
-            colors =
-                SwitchDefaults.colors(
-                    checkedThumbColor = colors.bg0,
-                    checkedTrackColor = colors.textHi,
-                    uncheckedThumbColor = colors.textMid,
-                    uncheckedTrackColor = colors.bg2,
-                    uncheckedBorderColor = colors.bg2,
-                ),
-        )
+    TText(text = text, style = if (set) typography.row else typography.text, color = if (set) colors.ink else colors.mid)
+}
+
+@Composable
+internal fun ThemeList(
+    selected: ThemeChoice,
+    onPick: (ThemeChoice) -> Unit,
+) {
+    TCard {
+        ThemeChoice.entries.forEach { choice ->
+            TPick(text = choice.label, selected = choice == selected, onClick = { onPick(choice) })
+        }
     }
 }
+
+/** Types one monthly limit on the keypad. Nothing is saved until the user says so. */
+@Composable
+internal fun ColumnScope.LimitEditor(
+    limit: Pence?,
+    onDone: (Pence?) -> Unit,
+) {
+    var pence by rememberSaveable { mutableLongStateOf(limit?.value ?: 0L) }
+    val capped = { value: Long -> value.coerceAtMost(MAX_LIMIT_PENCE) }
+    TCard {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = TallyTheme.spacing.inner, vertical = 10.dp)) {
+            TText(text = "Each month", color = TallyTheme.colors.mid)
+            TNum(amount = Pence(pence), size = TNumSize.Large)
+        }
+    }
+    TKeypad(
+        onDigit = { pence = capped(pence * 10 + it) },
+        onDoubleZero = { pence = capped(pence * 100) },
+        onBackspace = { pence /= 10 },
+    )
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TallyTheme.spacing.gap)) {
+        if (limit != null) {
+            TButton(text = "Remove", onClick = { onDone(null) }, kind = TButtonKind.Soft, modifier = Modifier.weight(1f))
+        }
+        TButton(text = "Save", onClick = { onDone(Pence(pence)) }, enabled = pence > 0, modifier = Modifier.weight(1f))
+    }
+}
+
+private const val MAX_LIMIT_PENCE = 9_999_999_99L

@@ -1,10 +1,15 @@
 package com.tally.ui.screens.settings
 
+import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.tally.data.notify.TallyNotificationListenerService
 
@@ -52,3 +58,34 @@ fun openNotificationAccessSettings(context: Context) {
     runCatching { context.startActivity(intent) }
         .onFailure { runCatching { context.startActivity(fallback) } }
 }
+
+/**
+ * Turns the recording of Google Pay payments on or off. On asks for what is still
+ * missing: first the permission to post the confirmation, then the essential
+ * "Notification access", which only the phone's own settings screen can grant.
+ */
+@Composable
+fun rememberRecordingSwitch(
+    accessGranted: Boolean,
+    onChange: (Boolean) -> Unit,
+): (Boolean) -> Unit {
+    val context = LocalContext.current
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+            if (!accessGranted) openNotificationAccessSettings(context)
+        }
+    return { enabled ->
+        onChange(enabled)
+        when {
+            !enabled -> Unit
+            needsPostPermission(context) -> launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            !accessGranted -> openNotificationAccessSettings(context)
+        }
+    }
+}
+
+/** True on Android 13 and later while the user has not allowed the app to post notifications. */
+@ChecksSdkIntAtLeast(api = Build.VERSION_CODES.TIRAMISU)
+internal fun needsPostPermission(context: Context): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED

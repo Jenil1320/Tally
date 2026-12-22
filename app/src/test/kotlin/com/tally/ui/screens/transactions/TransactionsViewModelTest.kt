@@ -37,8 +37,8 @@ class TransactionsViewModelTest {
                 assertThat(state.days[0].label).isEqualTo("Today")
                 assertThat(state.days[0].total).isEqualTo(Pence(485))
                 assertThat(state.days[1].label).isEqualTo("Yesterday")
-                assertThat(state.days[1].items.first().subtitle).startsWith("Uncategorised, ")
-                assertThat(state.days[0].items.first().subtitle).startsWith("Eating out, ")
+                assertThat(state.days[1].items.single().colorIndex).isNull()
+                assertThat(state.days[0].items.single().colorIndex).isEqualTo(1)
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -57,14 +57,14 @@ class TransactionsViewModelTest {
             }
         }
 
-    @Test fun `search matches the shop, the category and the note, and closing it shows everything`() =
+    @Test fun `search matches the shop, the category and the note, and clearing it shows everything`() =
         runTest {
             transactions.add(NewTransaction(Pence(485), "Pret", occurredAt = now, categoryId = "c1"))
             transactions.add(NewTransaction(Pence(200), "TfL", occurredAt = now))
             transactions.add(NewTransaction(Pence(900), "Boots", occurredAt = now, note = "pretzel gift"))
             val viewModel = TransactionsViewModel(transactions, categories, clock)
             viewModel.uiState.test {
-                suspend fun shops(query: String?): List<String> {
+                suspend fun shops(query: String): List<String> {
                     viewModel.onQueryChange(query)
                     var state = awaitItem()
                     while (!state.loaded || state.query != query) state = awaitItem()
@@ -73,7 +73,7 @@ class TransactionsViewModelTest {
                 assertThat(shops("PRET")).containsExactly("Pret", "Boots")
                 assertThat(shops("eating")).containsExactly("Pret")
                 assertThat(shops("nothing")).isEmpty()
-                assertThat(shops(null)).hasSize(3)
+                assertThat(shops("")).hasSize(3)
                 cancelAndIgnoreRemainingEvents()
             }
         }

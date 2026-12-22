@@ -1,19 +1,18 @@
 package com.tally.ui.components
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.tally.core.money.Pence
 import com.tally.ui.theme.TallyTheme
 
 /**
- * View state for one transaction row, resolved by the ViewModel (the category
- * is already joined, so the row stays a dumb renderer).
+ * View state for one payment row. The ViewModel joins the category, so the row
+ * only draws.
  *
  * @property amount the full amount paid. This is what cash flow counts.
+ * @property colorIndex null when the payment has no category. The row then asks for one.
  * @property original what was charged in another currency (`EUR 12.50`), or null
  *   for a GBP payment. Shown under the GBP amount.
  * @property awaitingRate true when there is no GBP amount yet. The row then leads
@@ -24,12 +23,11 @@ data class TransactionRowUi(
     val merchant: String,
     val amount: Pence,
     val colorIndex: Int?,
-    val subtitle: String,
     val original: String? = null,
     val awaitingRate: Boolean = false,
 )
 
-/** One payment: a category dot, the merchant with a quiet subtitle, and the amount. */
+/** One payment: the category's tile, the shop and the amount. */
 @Composable
 fun TTransactionRow(
     item: TransactionRowUi,
@@ -37,22 +35,23 @@ fun TTransactionRow(
     modifier: Modifier = Modifier,
 ) {
     val typography = TallyTheme.typography
-    val quiet = TallyTheme.colors.textLo
+    val quiet = TallyTheme.colors.mid
     TRow(
         title = item.merchant,
-        subtitle = item.subtitle,
-        dot = categoryColor(item.colorIndex),
+        note = if (item.colorIndex == null) "Choose a category" else null,
+        noteColor = TallyTheme.colors.onTint,
+        tile = { TCategoryTile(item.colorIndex) },
         onClick = onClick,
-        onClickLabel = "Open ${item.merchant}",
+        onClickLabel = "Open this payment",
         modifier = modifier,
     ) {
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(horizontalAlignment = Alignment.End) {
             if (item.awaitingRate) {
-                TText(text = item.original.orEmpty(), style = typography.numericMedium, maxLines = 1)
-                TText(text = "GBP to follow", style = typography.caption, color = quiet)
+                TText(text = item.original.orEmpty(), style = typography.row, maxLines = 1)
+                TText(text = "GBP to follow", style = typography.support, color = quiet)
             } else {
                 TNum(amount = item.amount)
-                item.original?.let { TText(text = it, style = typography.numericSmall, color = quiet, maxLines = 1) }
+                item.original?.let { TText(text = it, style = typography.support, color = quiet, maxLines = 1) }
             }
         }
     }

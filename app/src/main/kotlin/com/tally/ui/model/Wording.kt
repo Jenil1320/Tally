@@ -4,6 +4,7 @@ import com.tally.core.money.MoneyFormat
 import com.tally.core.money.Pence
 import com.tally.domain.model.TransactionSource
 import kotlinx.datetime.LocalDate
+import kotlin.math.abs
 
 /*
  * The short sentences and labels the screens share. An amount inside a sentence
@@ -20,9 +21,11 @@ fun paymentCount(count: Int): String = if (count == 1) "1 payment" else "$count 
 /** "£300" for whole pounds, "£56.80" otherwise. For amounts inside a sentence. */
 fun Pence.inWords(): String = MoneyFormat.format(this).removeSuffix(".00")
 
+/** Whole pounds from £10 up, because the pence only add noise there. "£36", but "£4.50". */
+fun Pence.roughly(): String = if (abs(value) < 1_000) inWords() else Pence((value + 50) / 100 * 100).inWords()
+
 /**
- * This month's spending beside [earlier], as a full sentence. [reference] names
- * what it is compared with: "in September", or "at this point in September".
+ * [total] beside [earlier], as a short phrase: "£36 more than last month".
  * Null when there was no spending to compare with.
  */
 fun comparison(
@@ -33,9 +36,9 @@ fun comparison(
     if (earlier.value <= 0) return null
     val gap = total - earlier
     return when {
-        gap.value < 0 -> "That is ${(-gap).inWords()} less than $reference."
-        gap.value > 0 -> "That is ${gap.inWords()} more than $reference."
-        else -> "That is the same as $reference."
+        gap.value < 0 -> "${(-gap).roughly()} less than $reference"
+        gap.value > 0 -> "${gap.roughly()} more than $reference"
+        else -> "The same as $reference"
     }
 }
 

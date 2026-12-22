@@ -10,6 +10,8 @@ import com.tally.fakes.FakeCategoryRepository
 import com.tally.fakes.FakeNotificationIngestPreferences
 import com.tally.fakes.FakeReminderPreferences
 import com.tally.fakes.FakeReminderScheduler
+import com.tally.fakes.FakeThemePreferences
+import com.tally.ui.theme.ThemeChoice
 import com.tally.util.MainDispatcherExtension
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -25,14 +27,28 @@ class SettingsViewModelTest {
         reminder: ReminderState = ReminderState(enabled = false, hour = 22, minute = 0),
         scheduler: FakeReminderScheduler = FakeReminderScheduler(),
         capture: FakeNotificationIngestPreferences = FakeNotificationIngestPreferences(),
-    ) = SettingsViewModel(FakeReminderPreferences(reminder), scheduler, capture, FakeCategoryLimitStore(), FakeCategoryRepository())
+    ) = SettingsViewModel(
+        FakeReminderPreferences(reminder),
+        scheduler,
+        capture,
+        FakeCategoryLimitStore(),
+        FakeThemePreferences(),
+        FakeCategoryRepository(),
+    )
 
     @Test fun `enabling schedules and persists, disabling cancels`() =
         runTest {
             val prefs = FakeReminderPreferences(ReminderState(enabled = false, hour = 22, minute = 0))
             val scheduler = FakeReminderScheduler()
             val viewModel =
-                SettingsViewModel(prefs, scheduler, FakeNotificationIngestPreferences(), FakeCategoryLimitStore(), FakeCategoryRepository())
+                SettingsViewModel(
+                    prefs,
+                    scheduler,
+                    FakeNotificationIngestPreferences(),
+                    FakeCategoryLimitStore(),
+                    FakeThemePreferences(),
+                    FakeCategoryRepository(),
+                )
 
             viewModel.setReminderEnabled(true)
             assertThat(scheduler.scheduledAt).isEqualTo(22 to 0)
@@ -51,6 +67,7 @@ class SettingsViewModelTest {
                     FakeReminderScheduler(),
                     FakeNotificationIngestPreferences(),
                     FakeCategoryLimitStore(),
+                    FakeThemePreferences(),
                     FakeCategoryRepository(),
                 )
             viewModel.uiState.test {
@@ -78,20 +95,48 @@ class SettingsViewModelTest {
             }
         }
 
-    @Test fun `a whole-pound limit shows without pence`() =
+    @Test fun `a limit is shown on its category, and null clears it`() =
         runTest {
             val viewModel =
                 SettingsViewModel(
                     FakeReminderPreferences(ReminderState(enabled = false, hour = 22, minute = 0)),
                     FakeReminderScheduler(),
                     FakeNotificationIngestPreferences(),
-                    FakeCategoryLimitStore(mapOf("a" to Pence(30_000), "b" to Pence(1_250))),
+                    FakeCategoryLimitStore(mapOf("a" to Pence(30_000))),
+                    FakeThemePreferences(),
                     FakeCategoryRepository(listOf(Category("a", "Eating out", 1, true, 0), Category("b", "Bills", 4, true, 1))),
                 )
             viewModel.uiState.test {
+                suspend fun until(limits: List<Pence?>) {
+                    var state = awaitItem()
+                    while (state.limitRows.map { it.limit } != limits) state = awaitItem()
+                }
+                until(listOf(Pence(30_000), null))
+                viewModel.setCategoryLimit("b", Pence(1_250))
+                until(listOf(Pence(30_000), Pence(1_250)))
+                viewModel.setCategoryLimit("a", null)
+                until(listOf(null, Pence(1_250)))
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test fun `the theme choice is saved and shown`() =
+        runTest {
+            val theme = FakeThemePreferences()
+            val viewModel =
+                SettingsViewModel(
+                    FakeReminderPreferences(),
+                    FakeReminderScheduler(),
+                    FakeNotificationIngestPreferences(),
+                    FakeCategoryLimitStore(),
+                    theme,
+                    FakeCategoryRepository(),
+                )
+            viewModel.setTheme(ThemeChoice.Dark)
+            assertThat(theme.choice.value).isEqualTo(ThemeChoice.Dark)
+            viewModel.uiState.test {
                 var state = awaitItem()
-                while (!state.loaded) state = awaitItem()
-                assertThat(state.limitRows.map { it.limitText }).containsExactly("300", "12.50").inOrder()
+                while (state.theme != ThemeChoice.Dark) state = awaitItem()
                 cancelAndIgnoreRemainingEvents()
             }
         }

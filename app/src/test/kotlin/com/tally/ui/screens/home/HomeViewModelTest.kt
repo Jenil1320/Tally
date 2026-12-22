@@ -8,7 +8,9 @@ import com.tally.domain.model.Category
 import com.tally.domain.model.NewTransaction
 import com.tally.domain.model.Transaction
 import com.tally.domain.model.TransactionSource
+import com.tally.fakes.FakeCategoryLimitStore
 import com.tally.fakes.FakeCategoryRepository
+import com.tally.fakes.FakeNotificationIngestPreferences
 import com.tally.fakes.FakeTransactionRepository
 import com.tally.util.MainDispatcherExtension
 import kotlinx.coroutines.test.runTest
@@ -58,13 +60,16 @@ class HomeViewModelTest {
         )
     }
 
-    private fun state(vararg transactions: Transaction) =
-        homeState(
-            transactions.sortedByDescending { it.occurredAt },
-            categories,
-            today,
-            utc,
-        )
+    private fun state(
+        vararg transactions: Transaction,
+        limits: Map<String, Pence> = emptyMap(),
+    ) = homeState(
+        transactions.sortedByDescending { it.occurredAt },
+        categories,
+        limits,
+        today,
+        utc,
+    )
 
     @Test fun `the total sums only the current month, at the full amount paid`() {
         val s =
@@ -86,39 +91,51 @@ class HomeViewModelTest {
                 // Later in September, so it must not count.
                 tx("2026-09-20", 8_000),
             )
-        assertThat(s.sentence).isEqualTo("Spent so far. That is £4.50 more than at this point in September.")
+        assertThat(s.sentence).isEqualTo("£4.50 more than this time last month")
     }
 
     @Test fun `on the last day of a longer month the whole of last month counts`() {
-        val s = homeState(listOf(tx("2026-10-31", 1_000), tx("2026-09-30", 3_000)), categories, LocalDate(2026, 10, 31), utc)
-        assertThat(s.sentence).isEqualTo("Spent so far. That is £20 less than at this point in September.")
+        val s = homeState(listOf(tx("2026-10-31", 1_000), tx("2026-09-30", 3_000)), categories, emptyMap(), LocalDate(2026, 10, 31), utc)
+        assertThat(s.sentence).isEqualTo("£20 less than this time last month")
     }
 
     @Test fun `no comparison when last month had nothing by now`() {
-        assertThat(state(tx("2026-10-03", 1_500), tx("2026-09-20", 900)).sentence).isEqualTo("Spent so far.")
+        assertThat(state(tx("2026-10-03", 1_500), tx("2026-09-20", 900)).sentence).isNull()
     }
 
-    @Test fun `recent shows the five newest with a day in the subtitle`() {
+    @Test fun `latest shows the three newest, and marks one with no category`() {
+        val s = state(tx("2026-10-06", 600), tx("2026-10-05", 500, "c-eat"), tx("2026-10-04", 400), tx("2026-09-03", 300))
+        assertThat(s.latest.map { it.amount.value }).containsExactly(600L, 500L, 400L).inOrder()
+        assertThat(s.latest.map { it.colorIndex }).containsExactly(null, 1, null).inOrder()
+    }
+
+    @Test fun `each limit says what is left or how far over, for this month only`() {
         val s =
             state(
-                tx("2026-10-06", 600),
-                tx("2026-10-05", 500, "c-eat"),
-                tx("2026-10-04", 400),
-                tx("2026-10-03", 300),
-                tx("2026-10-02", 200),
-                tx("2026-10-01", 100),
+                tx("2026-10-05", 15_000, "c-eat"),
+                tx("2026-10-04", 5_335, "c-trn"),
+                tx("2026-09-04", 90_000, "c-trn"),
+                limits = mapOf("c-trn" to Pence(15_000), "c-eat" to Pence(12_000)),
             )
-        assertThat(s.recent.map { it.amount.value }).containsExactly(600L, 500L, 400L, 300L, 200L).inOrder()
-        assertThat(s.recent.take(3).map { it.subtitle })
-            .containsExactly("Uncategorised, today", "Eating out, yesterday", "Uncategorised, 4 Oct")
+        assertThat(s.limits.map { it.name to it.note })
+            .containsExactly("Eating out" to "£30 over", "Transport" to "£97 left")
             .inOrder()
+        assertThat(s.limits.map { it.over }).containsExactly(true, false).inOrder()
     }
 
-    @Test fun `an empty ledger says how to start`() {
-        val s = state()
-        assertThat(s.loaded).isTrue()
-        assertThat(s.monthTotal).isEqualTo(Pence.ZERO)
-        assertThat(s.sentence).contains("add a payment in Activity")
+    @Test fun `a limit that is used up exactly is not over, and one penny more is`() {
+        val limits = mapOf("c-eat" to Pence(9_000_000))
+        val exact = state(tx("2026-10-05", 9_000_000, "c-eat"), limits = limits).limits.single()
+        assertThat(exact.over).isFalse()
+        assertThat(exact.note).isEqualTo("£0 left")
+        val past = state(tx("2026-10-05", 9_000_001, "c-eat"), limits = limits).limits.single()
+        assertThat(past.over).isTrue()
+        assertThat(past.note).isEqualTo("£0.01 over")
+    }
+
+    @Test fun `only a ledger with no payment at all is empty`() {
+        assertThat(state().empty).isTrue()
+        assertThat(state(tx("2026-08-01", 100)).empty).isFalse()
     }
 
     @Test fun `the view model follows the ledger and rolls the month on resume`() =
@@ -127,7 +144,14 @@ class HomeViewModelTest {
             val repository = FakeTransactionRepository(clock)
             repository.add(NewTransaction(Pence(500), "Late October", occurredAt = at("2026-10-31", "09:00:00")))
 
-            val viewModel = HomeViewModel(repository, FakeCategoryRepository(categories), clock)
+            val viewModel =
+                HomeViewModel(
+                    repository,
+                    FakeCategoryRepository(categories),
+                    FakeCategoryLimitStore(),
+                    FakeNotificationIngestPreferences(),
+                    clock,
+                )
             viewModel.uiState.test {
                 var current = awaitItem()
                 while (!current.loaded) current = awaitItem()

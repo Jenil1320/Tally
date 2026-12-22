@@ -9,9 +9,8 @@ import kotlinx.serialization.Serializable
  * `@Serializable` object so `navigate(...)` and `composable<...>` are checked by
  * the compiler: no string routes.
  *
- * The four [topLevelDestinations] are the bottom-bar tabs. [Settings] opens over
- * a tab, with a back button. A payment opens in a `ModalBottomSheet` (see
- * `TallyAppScaffold`), not in a nav destination.
+ * The four [topLevelDestinations] are the bottom-bar tabs. [Settings] and [Payment]
+ * open over a tab, without the bottom bar.
  */
 @Serializable object Home
 
@@ -23,6 +22,9 @@ import kotlinx.serialization.Serializable
 @Serializable object Report
 
 @Serializable object Settings
+
+/** One payment. With no [id] it adds a new one. */
+@Serializable data class Payment(val id: String? = null)
 
 /** A bottom-bar tab: its route, label, and icon. */
 data class TopLevelDestination(

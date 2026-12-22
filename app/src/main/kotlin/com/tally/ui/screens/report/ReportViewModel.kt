@@ -17,6 +17,7 @@ import com.tally.domain.insight.monthEndEstimate
 import com.tally.domain.insight.total
 import com.tally.domain.model.Category
 import com.tally.domain.model.Transaction
+import com.tally.domain.model.TransactionSource
 import com.tally.domain.repo.CategoryRepository
 import com.tally.domain.repo.TransactionRepository
 import com.tally.ui.model.comparison
@@ -24,6 +25,8 @@ import com.tally.ui.model.inWords
 import com.tally.ui.model.label
 import com.tally.ui.model.monthName
 import com.tally.ui.model.paymentCount
+import com.tally.ui.model.roughly
+import com.tally.ui.model.sourceSpend
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +34,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.datetime.DateTimeUnit
@@ -41,51 +45,45 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import javax.inject.Inject
 
-/** A category the user tapped. [categoryId] is null for payments with no category. */
-data class CategoryPick(val categoryId: String?)
+/** How the report divides the month. */
+enum class ReportBy(val label: String) { Categories("Categories"), Accounts("Accounts") }
 
-/** One payment in the report. [lit] is false when another category is picked. */
-data class PaymentDot(
-    val colorIndex: Int?,
-    val lit: Boolean,
-)
+/** What stands for a row in the ring and in its tile. */
+sealed interface ReportMark {
+    /** [colorIndex] is null for payments with no category. */
+    data class OfCategory(val colorIndex: Int?) : ReportMark
 
-/** The payments that reached the app one way (Google Pay, by hand), after the category pick. */
-data class ReportGroup(
-    val name: String,
-    val count: Int,
-    val total: Pence,
-    val dots: List<PaymentDot>,
-)
+    data class OfSource(val source: TransactionSource) : ReportMark
+}
 
 /**
- * One category's row.
+ * One line of the report, and one part of the ring.
  *
- * @property limitNote where the category stands against its limit, or null when it has none.
+ * @property overNote how far over its limit the category is, or null.
+ * @property note a plain fact: the number of payments, or the user's own share.
  */
-data class ReportCategory(
-    val pick: CategoryPick,
+data class ReportRow(
+    val mark: ReportMark,
     val name: String,
-    val colorIndex: Int?,
     val total: Pence,
-    val limitNote: String?,
-    val overLimit: Boolean,
-    val selected: Boolean,
+    val fraction: Float,
+    val overNote: String? = null,
+    val note: String? = null,
 )
 
 /**
- * State for the Report tab: one month, or one category of that month when the
- * user picked it. Totals are cash flow, the full amount paid.
+ * State for the Report tab: one month, divided by category or by account. Totals
+ * are cash flow, the full amount paid.
  */
 data class ReportUiState(
-    val title: String = "",
+    val month: String = "",
     val previousMonth: String = "",
     val nextMonth: String = "",
     val canGoForward: Boolean = false,
+    val by: ReportBy = ReportBy.Categories,
     val total: Pence = Pence.ZERO,
-    val sentence: String = "",
-    val groups: List<ReportGroup> = emptyList(),
-    val categories: List<ReportCategory> = emptyList(),
+    val sentence: String? = null,
+    val rows: List<ReportRow> = emptyList(),
     val loaded: Boolean = false,
 )
 
@@ -93,7 +91,7 @@ data class ReportUiState(
 internal data class ReportView(
     val month: LocalDate,
     val today: LocalDate,
-    val pick: CategoryPick? = null,
+    val by: ReportBy = ReportBy.Categories,
 )
 
 /** Builds [ReportUiState] from the whole ledger. Pure, so it is unit-tested directly. */
@@ -107,121 +105,80 @@ internal fun reportState(
     val dated = transactions.map { DatedTransaction(it, it.occurredAt.toLocalDateTime(timeZone).date) }
     val month = dated.inMonth(view.month)
     val lastMonth = dated.inMonth(view.month.minus(1, DateTimeUnit.MONTH))
-    val breakdown = categoryBreakdown(month.map { it.transaction }, categories)
-    // A pick only holds while the month on screen has that category.
-    val pick = view.pick?.takeIf { p -> breakdown.any { it.categoryId == p.categoryId } }
-    val picked = month.filter { pick == null || it.transaction.categoryId == pick.categoryId }
     val year = if (view.month.year == view.today.year) "" else " ${view.month.year}"
-
     return ReportUiState(
-        title = "${monthName(view.month)}$year report",
+        month = "${monthName(view.month)}$year",
         previousMonth = monthName(view.month.minus(1, DateTimeUnit.MONTH)),
         nextMonth = monthName(view.month.plus(1, DateTimeUnit.MONTH)),
         canGoForward = view.month < view.today.firstOfMonth(),
-        total = picked.total(),
+        by = view.by,
+        total = month.total(),
         sentence =
             when {
-                month.isEmpty() -> "No payments in ${monthName(view.month)}."
-                pick != null -> categorySentence(categories.find { it.id == pick.categoryId }, picked, categories)
-                else -> monthSentence(month, lastMonth, categories, view)
+                month.isEmpty() -> "No payments in ${monthName(view.month)}"
+                view.month == view.today.firstOfMonth() -> estimateSentence(month, lastMonth, categories, view.today)
+                else -> comparison(month.total(), lastMonth.total(), monthName(view.month.minus(1, DateTimeUnit.MONTH)))
             },
-        groups = groups(month, breakdown.map { it.categoryId }, categories, pick),
-        categories =
-            breakdown.map { spend ->
-                val limit = limits[spend.categoryId]?.takeIf { it.value > 0 }
-                ReportCategory(
-                    pick = CategoryPick(spend.categoryId),
-                    name = spend.name,
-                    colorIndex = spend.colorIndex,
-                    total = spend.total,
-                    limitNote = limit?.let { limitNote(spend.total, it) },
-                    overLimit = limit != null && spend.total > limit,
-                    selected = pick?.categoryId == spend.categoryId && pick != null,
-                )
+        rows =
+            when (view.by) {
+                ReportBy.Categories -> categoryRows(month.map { it.transaction }, categories, limits)
+                ReportBy.Accounts -> accountRows(month)
             },
         loaded = true,
     )
 }
 
-/** Groups by how the payment arrived, most payments first. The dots follow the order of the category list. */
-private fun groups(
-    month: List<DatedTransaction>,
-    categoryOrder: List<String?>,
+private fun categoryRows(
+    payments: List<Transaction>,
     categories: List<Category>,
-    pick: CategoryPick?,
-): List<ReportGroup> {
-    val colors = categories.associate { it.id to it.colorIndex }
-    return month
-        .map { it.transaction }
-        .groupBy { it.source }
-        .map { (source, payments) ->
-            val lit = payments.filter { pick == null || it.categoryId == pick.categoryId }
-            ReportGroup(
-                name = source.label,
-                count = lit.size,
-                total = Pence(lit.sumOf { it.amount.value }),
-                dots =
-                    payments
-                        .sortedBy { categoryOrder.indexOf(it.categoryId) }
-                        .map { PaymentDot(colors[it.categoryId], lit = pick == null || it.categoryId == pick.categoryId) },
-            )
-        }.sortedByDescending { it.dots.size }
-}
-
-private fun limitNote(
-    spent: Pence,
-    limit: Pence,
-): String =
-    if (spent > limit) {
-        "${(spent - limit).inWords()} over your ${limit.inWords()} limit"
-    } else {
-        "${(limit - spent).inWords()} left of your ${limit.inWords()} limit"
+    limits: Map<String, Pence>,
+): List<ReportRow> {
+    val byId = categories.associateBy { it.id }
+    return categoryBreakdown(payments, categories).map { spend ->
+        val category = byId[spend.categoryId]
+        val limit = limits[spend.categoryId]?.takeIf { it.value > 0 }
+        val eatingOut = if (category?.isEatingOut == true) eatingOutSummary(payments, categories) else null
+        ReportRow(
+            mark = ReportMark.OfCategory(spend.colorIndex),
+            name = spend.name,
+            total = spend.total,
+            fraction = spend.fraction,
+            overNote = if (limit != null && spend.total > limit) "${(spend.total - limit).roughly()} over limit" else null,
+            note = eatingOut?.takeIf { it.hasShared }?.let { "Your share ${it.mine.inWords()}" },
+        )
     }
-
-private fun categorySentence(
-    category: Category?,
-    payments: List<DatedTransaction>,
-    categories: List<Category>,
-): String {
-    val base =
-        if (category == null) {
-            "Spent with no category, in ${paymentCount(payments.size)}."
-        } else {
-            "Spent on ${category.name.lowercase()}, in ${paymentCount(payments.size)}."
-        }
-    val eatingOut = if (category?.isEatingOut == true) eatingOutSummary(payments.map { it.transaction }, categories) else null
-    return if (eatingOut?.hasShared == true) "$base Your own share was ${eatingOut.mine.inWords()}." else base
 }
 
-private fun monthSentence(
+private fun accountRows(month: List<DatedTransaction>): List<ReportRow> {
+    val total = month.total().value
+    return sourceSpend(month).map { spend ->
+        ReportRow(
+            mark = ReportMark.OfSource(spend.source),
+            name = spend.source.label,
+            total = spend.total,
+            fraction = if (total > 0) spend.total.value.toFloat() / total else 0f,
+            note = paymentCount(spend.count),
+        )
+    }
+}
+
+/** What this month will probably come to, or null when it is too early or too late to say. */
+private fun estimateSentence(
     month: List<DatedTransaction>,
     lastMonth: List<DatedTransaction>,
     categories: List<Category>,
-    view: ReportView,
-): String {
-    val lastMonthName = monthName(view.month.minus(1, DateTimeUnit.MONTH))
-    val base = "Spent in ${paymentCount(month.size)}."
-    if (view.month != view.today.firstOfMonth()) {
-        return listOfNotNull(base, comparison(month.total(), lastMonth.total(), "in $lastMonthName")).joinToString(" ")
-    }
-    val sameDays = lastMonth.filter { it.date.dayOfMonth <= view.today.dayOfMonth }.total()
-    val estimate =
-        monthEndEstimate(
-            thisMonth = month.map { it.transaction },
-            lastMonth = lastMonth.map { it.transaction },
-            categories = categories,
-            dayOfMonth = view.today.dayOfMonth,
-            daysInMonth = view.today.lengthOfMonth(),
-        )
-    return listOfNotNull(
-        base,
-        comparison(month.total(), sameDays, "at this point in $lastMonthName"),
-        estimate?.let { "${monthName(view.month)} is on course for about ${it.toWholePounds().inWords()}." },
-    ).joinToString(" ")
-}
+    today: LocalDate,
+): String? =
+    monthEndEstimate(
+        thisMonth = month.map { it.transaction },
+        lastMonth = lastMonth.map { it.transaction },
+        categories = categories,
+        dayOfMonth = today.dayOfMonth,
+        daysInMonth = today.lengthOfMonth(),
+    )?.let { "About ${it.toTens().inWords()} by the end of ${monthName(today)}" }
 
-/** An estimate with pence would look more exact than it is. */
-private fun Pence.toWholePounds(): Pence = Pence((value + 50) / 100 * 100)
+/** The nearest £10. More detail would look more exact than an estimate is. */
+private fun Pence.toTens(): Pence = Pence((value + 500) / 1_000 * 1_000)
 
 /** Backs the Report tab. [onResume] re-reads the date, so a new month opens once it has started. */
 @HiltViewModel
@@ -255,8 +212,7 @@ class ReportViewModel
                 if (it.month < it.today.firstOfMonth()) it.copy(month = it.month.plus(1, DateTimeUnit.MONTH)) else it
             }
 
-        /** Shows one category, or the whole month again when it was already picked. */
-        fun togglePick(pick: CategoryPick) = view.update { it.copy(pick = if (it.pick == pick) null else pick) }
+        fun showBy(by: ReportBy) = view.update { it.copy(by = by) }
 
         fun onResume() = view.update { it.copy(today = today()) }
 

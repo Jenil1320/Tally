@@ -1,79 +1,138 @@
 package com.tally.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ripple
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.tally.ui.theme.TallyTheme
 
-/** Space from the screen edge to a row's ripple. With [ROW_INNER] it adds up to the 20 dp side margin. */
-private val ROW_OUTER = 8.dp
-private val ROW_INNER = 12.dp
+private val CHEVRON = 20.dp
 
 /**
- * The one row shape in the app: an optional category [dot], a [title] with a
- * quiet [subtitle], and whatever stands on the right ([trailing]). Rows have no
- * box and no divider. They bring their own side margin, so place them in a
- * full-width column. [selected] fills the row, for a row that filters the screen.
+ * The one row shape in the app, for use inside a [TCard]: an optional [tile], a
+ * [title] with up to two short lines under it, and a [value] on the right. A
+ * [value] that has no room beside the title moves below it, so large text never
+ * cuts a word.
+ *
+ * @param chevron true, for a row that opens something. Null leaves its space empty,
+ *   so the value still lines up with the rows around it.
  */
 @Composable
 fun TRow(
     title: String,
     modifier: Modifier = Modifier,
-    subtitle: String? = null,
-    subtitleColor: Color = TallyTheme.colors.textLo,
-    dot: Color? = null,
-    selected: Boolean = false,
+    titleStyle: TextStyle = TallyTheme.typography.row,
+    titleColor: Color = TallyTheme.colors.ink,
+    note: String? = null,
+    noteColor: Color = TallyTheme.colors.mid,
+    secondNote: String? = null,
+    tile: (@Composable () -> Unit)? = null,
+    chevron: Boolean? = false,
     onClick: (() -> Unit)? = null,
     onClickLabel: String? = null,
-    trailing: @Composable () -> Unit = {},
+    value: (@Composable () -> Unit)? = null,
 ) {
-    val shape = TallyTheme.shapes.row
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(horizontal = ROW_OUTER)
-                .clip(shape)
-                .then(if (selected) Modifier.background(TallyTheme.colors.bg2) else Modifier)
                 .then(
                     if (onClick != null) {
-                        Modifier.clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = ripple(),
-                            role = Role.Button,
-                            onClickLabel = onClickLabel,
-                            onClick = onClick,
-                        )
+                        Modifier.clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
                     } else {
-                        Modifier
+                        Modifier.semantics(mergeDescendants = true) {}
                     },
                 )
                 .heightIn(min = TallyTheme.spacing.rowHeight)
-                .padding(horizontal = ROW_INNER, vertical = 8.dp),
+                .padding(horizontal = TallyTheme.spacing.inner, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(TallyTheme.spacing.gap),
     ) {
-        if (dot != null) TCatDot(color = dot)
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            TText(text = title, style = TallyTheme.typography.bodyStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (subtitle != null) TText(text = subtitle, style = TallyTheme.typography.caption, color = subtitleColor)
+        tile?.invoke()
+        SideBySideOrStacked(
+            modifier = Modifier.weight(1f),
+            first = {
+                Column {
+                    TText(text = title, style = titleStyle, color = titleColor, maxLines = 2)
+                    if (note != null) TText(text = note, style = TallyTheme.typography.support, color = noteColor)
+                    if (secondNote != null) {
+                        TText(text = secondNote, style = TallyTheme.typography.support, color = TallyTheme.colors.mid)
+                    }
+                }
+            },
+            second = { if (value != null) Box { value() } },
+        )
+        when (chevron) {
+            true -> TChevron()
+            null -> Spacer(modifier = Modifier.width(CHEVRON))
+            false -> Unit
         }
-        trailing()
+    }
+}
+
+/** The sign that a row opens something. */
+@Composable
+fun TChevron(modifier: Modifier = Modifier) {
+    Icon(
+        imageVector = TIcons.Forward,
+        contentDescription = null,
+        tint = TallyTheme.colors.mid,
+        modifier = modifier.size(CHEVRON),
+    )
+}
+
+/**
+ * Puts [second] at the end of the line with [first]. If the longest word of [first]
+ * does not fit in the space that is left, [second] goes below it instead.
+ */
+@Composable
+private fun SideBySideOrStacked(
+    first: @Composable () -> Unit,
+    second: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val gap = TallyTheme.spacing.gap
+    Layout(contents = listOf(first, second), modifier = modifier) { (firsts, seconds), constraints ->
+        val width = constraints.maxWidth
+        val loose = Constraints(maxWidth = width)
+        val end = seconds.firstOrNull()?.measure(loose)
+        val room = if (end == null) width else width - end.width - gap.roundToPx()
+        val stacked = end != null && firsts.first().minIntrinsicWidth(Constraints.Infinity) > room
+        val start = firsts.first().measure(if (stacked) loose else Constraints(maxWidth = room))
+        val height =
+            when {
+                end == null -> start.height
+                stacked -> start.height + end.height
+                else -> maxOf(start.height, end.height)
+            }
+        layout(width, height) {
+            if (end == null || stacked) {
+                start.place(0, 0)
+                end?.place(0, start.height)
+            } else {
+                start.place(0, (height - start.height) / 2)
+                end.place(width - end.width, (height - end.height) / 2)
+            }
+        }
     }
 }

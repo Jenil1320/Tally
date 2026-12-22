@@ -88,6 +88,9 @@ interface TransactionRepository {
     /** Soft-deletes (tombstones) a transaction. */
     suspend fun softDelete(id: String)
 
+    /** Puts a soft-deleted transaction back, exactly as it was. */
+    suspend fun restore(id: String)
+
     /** Count of live transactions — used by the first-run seeder. */
     suspend fun countLive(): Int
 }

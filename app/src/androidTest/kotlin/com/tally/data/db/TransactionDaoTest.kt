@@ -68,6 +68,9 @@ class TransactionDaoTest {
             assertThat(dao.observeAll().first()).isEmpty()
             assertThat(dao.countLive()).isEqualTo(0)
             assertThat(dao.findById("a")?.deletedAt).isEqualTo(999)
+
+            dao.restore("a")
+            assertThat(dao.observeAll().first().single()).isEqualTo(row("a", occurredAt = 100))
         }
 
     @Test

@@ -1,21 +1,23 @@
 package com.tally.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.tally.ui.theme.TallyTheme
 
-/** A quiet icon with a 44 dp hit area. [contentDescription] says what it does, because there is no label. */
+/** A round 44 dp button with an icon. [contentDescription] says what it does, because there is no label. */
 @Composable
 fun TIconButton(
     icon: ImageVector,
@@ -28,16 +30,13 @@ fun TIconButton(
     Box(
         modifier =
             modifier
+                .alpha(if (enabled) 1f else 0.4f)
                 .size(TallyTheme.spacing.minTouchTarget)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(bounded = false, radius = 22.dp),
-                    enabled = enabled,
-                    role = Role.Button,
-                    onClick = onClick,
-                ),
+                .clip(CircleShape)
+                .background(colors.card)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(imageVector = icon, contentDescription = contentDescription, tint = if (enabled) colors.textMid else colors.textDim)
+        Icon(imageVector = icon, contentDescription = contentDescription, tint = colors.ink, modifier = Modifier.size(20.dp))
     }
 }

@@ -1,39 +1,42 @@
 package com.tally.ui.screens.report
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.tally.ui.components.TDotField
-import com.tally.ui.components.TFigure
+import com.tally.domain.insight.total
+import com.tally.ui.components.DonutSlice
+import com.tally.ui.components.TCard
+import com.tally.ui.components.TCategoryTile
+import com.tally.ui.components.TChoiceBar
+import com.tally.ui.components.TDonut
 import com.tally.ui.components.TIconButton
 import com.tally.ui.components.TIcons
 import com.tally.ui.components.TNum
+import com.tally.ui.components.TNumSize
 import com.tally.ui.components.TRow
-import com.tally.ui.components.TScreenHeader
+import com.tally.ui.components.TScreen
+import com.tally.ui.components.TScreenTitle
 import com.tally.ui.components.TText
-import com.tally.ui.components.categoryColor
-import com.tally.ui.model.paymentCount
+import com.tally.ui.components.TTile
+import com.tally.ui.model.icon
+import com.tally.ui.model.label
+import com.tally.ui.model.tone
 import com.tally.ui.theme.TallyTheme
+import com.tally.ui.theme.Tone
+import kotlinx.coroutines.flow.map
 
-/**
- * Report: one month, with one dot for each payment. Tapping a category keeps only
- * its dots lit and turns the main figure into that category's total.
- */
+/** Report: one month as a ring and a list, by category or by account. */
 @Composable
 fun ReportScreen(
     modifier: Modifier = Modifier,
@@ -48,7 +51,7 @@ fun ReportScreen(
         state = state,
         onPrevious = viewModel::previousMonth,
         onNext = viewModel::nextMonth,
-        onPick = viewModel::togglePick,
+        onShowBy = viewModel::showBy,
         modifier = modifier,
     )
 }
@@ -58,80 +61,78 @@ internal fun ReportContent(
     state: ReportUiState,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
-    onPick: (CategoryPick) -> Unit,
+    onShowBy: (ReportBy) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .background(TallyTheme.colors.bg0)
-                .verticalScroll(rememberScrollState())
-                .padding(vertical = TallyTheme.spacing.screenPadding),
-        verticalArrangement = Arrangement.spacedBy(TallyTheme.spacing.group),
-    ) {
-        if (!state.loaded) return@Column
-        TScreenHeader(title = state.title) {
-            TIconButton(icon = TIcons.Back, contentDescription = "${state.previousMonth} report", onClick = onPrevious)
+    TScreen(modifier = modifier) {
+        if (!state.loaded) return@TScreen
+        TScreenTitle(
+            title = state.month,
+            centred = true,
+            leading = { TIconButton(icon = TIcons.Back, contentDescription = "Go to ${state.previousMonth}", onClick = onPrevious) },
+        ) {
             TIconButton(
                 icon = TIcons.Forward,
-                contentDescription = "${state.nextMonth} report",
+                contentDescription = "Go to ${state.nextMonth}",
                 onClick = onNext,
                 enabled = state.canGoForward,
             )
         }
-        TFigure(amount = state.total, sentence = state.sentence)
-        if (state.groups.isNotEmpty()) {
-            Column(
-                modifier = Modifier.padding(horizontal = TallyTheme.spacing.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(26.dp),
-            ) {
-                state.groups.forEach { PaymentGroup(it) }
-            }
-            Column {
-                state.categories.forEach { CategoryRow(it, onClick = { onPick(it.pick) }) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PaymentGroup(group: ReportGroup) {
-    val colors = TallyTheme.colors
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TText(text = group.name, style = TallyTheme.typography.bodyStrong, modifier = Modifier.alignByBaseline())
-            TText(
-                text = paymentCount(group.count),
-                style = TallyTheme.typography.caption,
-                color = colors.textLo,
-                modifier = Modifier.weight(1f).alignByBaseline(),
-            )
-            TNum(amount = group.total, modifier = Modifier.alignByBaseline())
-        }
-        TDotField(
-            dots = group.dots.map { if (it.lit) categoryColor(it.colorIndex) else colors.bg3 },
-            description = "${group.name}, ${paymentCount(group.count)}",
+        TChoiceBar(
+            options = ReportBy.entries.map { it.label },
+            selectedIndex = state.by.ordinal,
+            onSelect = { onShowBy(ReportBy.entries[it]) },
         )
+        Ring(state = state)
+        if (state.rows.isNotEmpty()) {
+            TCard { state.rows.forEach { ReportLine(it) } }
+        }
     }
 }
 
 @Composable
-private fun CategoryRow(
-    category: ReportCategory,
-    onClick: () -> Unit,
-) {
+private fun Ring(state: ReportUiState) {
     val colors = TallyTheme.colors
-    TRow(
-        title = category.name,
-        subtitle = category.limitNote,
-        subtitleColor = if (category.overLimit) colors.warning else colors.textLo,
-        dot = categoryColor(category.colorIndex),
-        selected = category.selected,
-        onClick = onClick,
-        onClickLabel = if (category.selected) "Show all categories" else "Show only ${category.name}",
-        modifier = Modifier.semantics { selected = category.selected },
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(TallyTheme.spacing.block),
     ) {
-        TNum(amount = category.total)
+        TDonut(slices = state.rows.map { DonutSlice(it.mark.tone().ink, it.fraction) }) {
+            Column(
+                modifier = Modifier.semantics(mergeDescendants = true) {},
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                TText(text = "Spent", style = TallyTheme.typography.support, color = colors.mid)
+                TNum(amount = state.total, size = TNumSize.Title)
+            }
+        }
+        state.sentence?.let { TText(text = it, color = colors.mid, textAlign = TextAlign.Center) }
+    }
+}
+
+@Composable
+private fun ReportLine(row: ReportRow) {
+    val over = row.overNote != null
+    TRow(
+        title = row.name,
+        note = row.overNote ?: row.note,
+        noteColor = if (over) TallyTheme.colors.bad else TallyTheme.colors.mid,
+        secondNote = row.note.takeIf { over },
+        tile = {
+            when (val mark = row.mark) {
+                is ReportMark.OfCategory -> TCategoryTile(mark.colorIndex)
+                is ReportMark.OfSource -> TTile(icon = mark.source.icon, tone = mark.tone())
+            }
+        },
+    ) { TNum(amount = row.total) }
+}
+
+@Composable
+private fun ReportMark.tone(): Tone {
+    val colors = TallyTheme.colors
+    return when (this) {
+        is ReportMark.OfCategory -> colorIndex?.let(colors::category) ?: Tone(ink = colors.mid, tile = colors.line)
+        is ReportMark.OfSource -> source.tone(colors)
     }
 }

@@ -4,16 +4,20 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -21,8 +25,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.tally.ui.theme.TallyMotion
 import com.tally.ui.theme.TallyTheme
@@ -33,11 +39,7 @@ data class TBarItem(
     val icon: ImageVector,
 )
 
-/**
- * The bottom navigation. Icon over label: the selected item is white and the
- * rest stay quiet. There is no accent, no indicator pill, no line above, and no
- * add button here (adding a payment lives on the Activity screen only). The colour change eases over [TallyMotion.STANDARD_MS].
- */
+/** The bottom navigation: an icon over a label. The selected tab has a tinted pill and darker text. */
 @Composable
 fun TBottomBar(
     items: List<TBarItem>,
@@ -45,26 +47,22 @@ fun TBottomBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = TallyTheme.colors
-    Column(
+    Row(
         modifier =
             modifier
                 .fillMaxWidth()
-                .background(colors.bg0)
-                .windowInsetsPadding(WindowInsets.navigationBars),
+                .background(TallyTheme.colors.card)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .selectableGroup()
+                .padding(horizontal = 8.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = TallyTheme.spacing.sm),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            items.forEachIndexed { index, item ->
-                BarItem(
-                    item = item,
-                    selected = index == selectedIndex,
-                    onClick = { onSelect(index) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
+        items.forEachIndexed { index, item ->
+            BarItem(
+                item = item,
+                selected = index == selectedIndex,
+                onClick = { onSelect(index) },
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -77,33 +75,39 @@ private fun BarItem(
     modifier: Modifier = Modifier,
 ) {
     val colors = TallyTheme.colors
-    val tint by animateColorAsState(
-        targetValue = if (selected) colors.textHi else colors.textLo,
-        animationSpec = TallyMotion.standard(),
-        label = "barTint",
-    )
+    val pill by animateColorAsState(if (selected) colors.tint else colors.card, TallyMotion.standard(), label = "pill")
     Column(
         modifier =
             modifier
-                .heightIn(min = 64.dp)
                 .selectable(
                     selected = selected,
                     onClick = onClick,
                     role = Role.Tab,
                     interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(bounded = false, radius = 36.dp),
+                    indication = ripple(bounded = false, radius = 40.dp),
                 )
-                .padding(vertical = TallyTheme.spacing.sm),
+                .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(imageVector = item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
-        TText(
-            text = item.label,
-            style = TallyTheme.typography.tab,
-            color = tint,
-            modifier = Modifier.padding(top = 4.dp),
-            maxLines = 1,
-        )
+        Box(
+            modifier = Modifier.size(width = 60.dp, height = 32.dp).clip(CircleShape).background(pill),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = item.icon,
+                contentDescription = null,
+                tint = if (selected) colors.onTint else colors.mid,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        CapFontScale(max = 1.4f) {
+            TText(
+                text = item.label,
+                style = TallyTheme.typography.tab,
+                color = if (selected) colors.ink else colors.mid,
+                maxLines = 1,
+            )
+        }
     }
 }

@@ -72,7 +72,7 @@ class AddViewModelTest {
         assertThat(vm.uiState.value.selectedCategoryId).isEqualTo("c2")
     }
 
-    @Test fun `save writes the transaction, learns the rule, and resets`() =
+    @Test fun `save writes the transaction, and learns the rule`() =
         runTest {
             val vm = viewModel()
             vm.onDigit(4)
@@ -88,8 +88,10 @@ class AddViewModelTest {
             assertThat(stored[0].amount).isEqualTo(Pence(485))
             assertThat(stored[0].categoryId).isEqualTo("c1")
             assertThat(ruleStore.learned["PRET"]).isEqualTo("c1")
-            assertThat(vm.uiState.value.amountPence).isEqualTo(0)
-            assertThat(vm.uiState.value.merchant).isEmpty()
+
+            // The screen closes a moment later. A second tap must not save twice.
+            vm.save { }
+            assertThat(transactions.observeAll().first()).hasSize(1)
         }
 
     @Test fun `save is a no-op when the form is incomplete`() =
@@ -127,8 +129,19 @@ class AddViewModelTest {
             val id = transactions.add(NewTransaction(Pence(485), "Pret", occurredAt = Instant.fromEpochMilliseconds(900)))
             val vm = viewModel()
             vm.start(id)
-            vm.delete { }
+            var deleted: DeletedPayment? = null
+            vm.delete { deleted = it }
             assertThat(transactions.observeAll().first()).isEmpty()
+            assertThat(deleted).isEqualTo(DeletedPayment(id, "Pret, £4.85 deleted"))
+        }
+
+    @Test fun `starting again keeps what the user typed`() =
+        runTest {
+            val vm = viewModel()
+            vm.start(null)
+            vm.onDigit(5)
+            vm.start(null)
+            assertThat(vm.uiState.value.amountPence).isEqualTo(5)
         }
 
     @Test fun `duplicate creates a second copy`() =

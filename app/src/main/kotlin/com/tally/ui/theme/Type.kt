@@ -1,5 +1,6 @@
 package com.tally.ui.theme
 
+import android.content.res.AssetManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
@@ -13,94 +14,70 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 /**
- * Tally's type scale. One family, Geist, for words and money. Money uses tabular
- * figures (`tnum`), so amounts in a column line up and never move as they change
- * (see `TNum`). Nothing a person must read is smaller than 14 sp, except the
- * tab labels.
- *
- * Fonts are bundled as assets (fetched by `scripts/fetch-geist-fonts.*` and
- * git-ignored), so the family is built from the `AssetManager` at runtime via
- * [rememberTallyTypography] rather than from `res/font`.
+ * The type scale. One family, Figtree, for words and money. Every style uses
+ * tabular figures, so amounts in a column line up. Nothing is smaller than 14 sp,
+ * except the tab labels.
  */
 @Immutable
 data class TallyTypography(
     // screen titles
-    val headline: TextStyle,
-    // default running text
-    val body: TextStyle,
-    // the first line of a row
-    val bodyStrong: TextStyle,
-    // buttons
-    val button: TextStyle,
-    // group titles, choices
-    val label: TextStyle,
-    // the second line of a row
-    val caption: TextStyle,
+    val title: TextStyle,
+    // the title of a group of rows
+    val group: TextStyle,
+    // the first line of a row, amounts in rows, buttons
+    val row: TextStyle,
+    // running text
+    val text: TextStyle,
+    // the second line of a row, day totals
+    val support: TextStyle,
+    // the one big figure on a screen
+    val amountLarge: TextStyle,
+    // keypad digits
+    val amountKey: TextStyle,
     // tab labels
     val tab: TextStyle,
-    // the one big figure on a screen
-    val numericHero: TextStyle,
-    // keypad digits
-    val numericKey: TextStyle,
-    // row amounts
-    val numericMedium: TextStyle,
-    // day totals
-    val numericSmall: TextStyle,
 )
 
-private const val TABULAR = "tnum"
-
-private fun buildTypography(geist: FontFamily): TallyTypography {
+private fun buildTypography(family: FontFamily): TallyTypography {
     fun style(
         size: Int,
         line: Int,
-        weight: FontWeight = FontWeight.Medium,
+        weight: FontWeight,
         tracking: Double = 0.0,
-        features: String? = null,
     ) = TextStyle(
-        fontFamily = geist,
+        fontFamily = family,
         fontWeight = weight,
         fontSize = size.sp,
         lineHeight = line.sp,
         letterSpacing = tracking.em,
-        fontFeatureSettings = features,
+        fontFeatureSettings = "tnum",
     )
     return TallyTypography(
-        headline = style(22, 28, FontWeight.SemiBold, tracking = -0.015),
-        body = style(16, 24, FontWeight.Normal),
-        bodyStrong = style(16, 22),
-        button = style(16, 22, FontWeight.SemiBold),
-        label = style(14, 20),
-        caption = style(14, 19, FontWeight.Normal),
-        tab = style(12, 16),
-        numericHero = style(64, 68, tracking = -0.035, features = TABULAR),
-        numericKey = style(26, 32, features = TABULAR),
-        numericMedium = style(16, 22, features = TABULAR),
-        numericSmall = style(14, 20, features = TABULAR),
+        title = style(26, 32, FontWeight.Bold, tracking = -0.01),
+        group = style(17, 24, FontWeight.SemiBold),
+        row = style(16, 22, FontWeight.SemiBold),
+        text = style(16, 24, FontWeight.Normal),
+        support = style(14, 20, FontWeight.Medium),
+        amountLarge = style(44, 52, FontWeight.Bold, tracking = -0.02),
+        amountKey = style(28, 34, FontWeight.SemiBold),
+        tab = style(12, 16, FontWeight.SemiBold),
     )
 }
 
-/**
- * Builds the Geist typography from bundled assets. Remembered so the
- * `FontFamily` (and its backing typefaces) is created once per composition root,
- * not on every recomposition.
- */
+private fun figtree(assets: AssetManager) =
+    FontFamily(
+        Font("fonts/Figtree-Regular.ttf", assets, FontWeight.Normal),
+        Font("fonts/Figtree-Medium.ttf", assets, FontWeight.Medium),
+        Font("fonts/Figtree-SemiBold.ttf", assets, FontWeight.SemiBold),
+        Font("fonts/Figtree-Bold.ttf", assets, FontWeight.Bold),
+    )
+
+/** Builds the typography from the bundled fonts, once for each composition root. */
 @Composable
 fun rememberTallyTypography(): TallyTypography {
     val assets = LocalContext.current.assets
-    return remember(assets) {
-        buildTypography(
-            FontFamily(
-                Font("fonts/Geist-Regular.ttf", assets, FontWeight.Normal),
-                Font("fonts/Geist-Medium.ttf", assets, FontWeight.Medium),
-                Font("fonts/Geist-SemiBold.ttf", assets, FontWeight.SemiBold),
-            ),
-        )
-    }
+    return remember(assets) { buildTypography(figtree(assets)) }
 }
 
-/**
- * Fallback typography for previews and tests that render without the bundled
- * assets. `TallyTheme` overrides this with the real Geist family.
- */
+/** The fallback outside `TallyTheme`, which replaces it with the real family. */
 val LocalTallyTypography = staticCompositionLocalOf { buildTypography(FontFamily.Default) }
