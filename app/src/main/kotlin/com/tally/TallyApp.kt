@@ -6,7 +6,9 @@ import androidx.work.Configuration
 import com.tally.data.seed.DatabaseSeeder
 import com.tally.domain.reminder.ReminderPreferences
 import com.tally.domain.reminder.ReminderScheduler
+import com.tally.domain.repo.TransactionRepository
 import com.tally.work.CaptureNotifier
+import com.tally.work.ConversionWorker
 import com.tally.work.ReminderNotifier
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +37,8 @@ class TallyApp : Application(), Configuration.Provider {
 
     @Inject lateinit var reminderScheduler: ReminderScheduler
 
+    @Inject lateinit var transactionRepository: TransactionRepository
+
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
@@ -47,6 +51,7 @@ class TallyApp : Application(), Configuration.Provider {
             if (reminder.enabled) {
                 reminderScheduler.schedule(reminder.hour, reminder.minute)
             }
+            if (transactionRepository.awaitingRate().isNotEmpty()) ConversionWorker.schedule(this@TallyApp)
         }
     }
 

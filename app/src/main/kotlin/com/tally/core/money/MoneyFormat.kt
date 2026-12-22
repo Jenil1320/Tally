@@ -86,7 +86,7 @@ object MoneyFormat {
         return Pence(if (negative) -magnitude else magnitude)
     }
 
-    private fun groupThousands(n: Long): String {
+    internal fun groupThousands(n: Long): String {
         val digits = n.toString()
         if (digits.length <= 3) return digits
         return buildString {

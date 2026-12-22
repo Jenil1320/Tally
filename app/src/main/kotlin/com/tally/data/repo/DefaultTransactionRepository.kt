@@ -1,6 +1,8 @@
 package com.tally.data.repo
 
 import com.tally.core.id.UlidGenerator
+import com.tally.core.money.HOME_CURRENCY
+import com.tally.core.money.Money
 import com.tally.core.money.Pence
 import com.tally.core.time.Clock
 import com.tally.data.db.dao.TransactionDao
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.Instant
+import java.math.BigDecimal
 import javax.inject.Inject
 
 /** Room-backed [TransactionRepository]. Maps entities to domain off the IO dispatcher. */
@@ -56,9 +59,12 @@ class DefaultTransactionRepository
             draft: NewTransaction,
         ) = withContext(ioDispatcher) {
             val existing = dao.findById(id) ?: return@withContext
+            val keepAmount = existing.originalCurrency != null && draft.amount.isZero
+            val amount = if (keepAmount) existing.amount else draft.amount.value
             dao.update(
                 existing.copy(
-                    amount = draft.amount.value,
+                    amount = amount,
+                    gbpRate = existing.gbpRate.takeIf { amount == existing.amount },
                     merchant = draft.merchant,
                     note = draft.note,
                     categoryId = draft.categoryId,
@@ -85,20 +91,35 @@ class DefaultTransactionRepository
             dao.updateShare(id, myShare?.value)
         }
 
+        override suspend fun awaitingRate(): List<Transaction> =
+            withContext(ioDispatcher) {
+                dao.awaitingRate().map { it.toDomain() }
+            }
+
+        override suspend fun applyRate(
+            id: String,
+            amount: Pence,
+            rate: BigDecimal,
+        ): Boolean =
+            withContext(ioDispatcher) {
+                dao.applyRate(id, amount.value, rate.toPlainString()) > 0
+            }
+
         override suspend fun topCategoryIds(limit: Int): List<String> =
             withContext(ioDispatcher) {
                 dao.topCategoryIds(limit)
             }
 
         override suspend fun notificationTransactionExists(
-            amount: Pence,
+            charged: Money,
             merchant: String,
             occurredAt: Instant,
         ): Boolean =
             withContext(ioDispatcher) {
                 dao.countMatching(
                     source = TransactionSource.NOTIFICATION.name,
-                    amount = amount.value,
+                    charged = charged.minorUnits,
+                    currency = charged.currency.takeIf { it != HOME_CURRENCY },
                     merchant = merchant,
                     occurredAt = occurredAt.toEpochMilliseconds(),
                 ) > 0

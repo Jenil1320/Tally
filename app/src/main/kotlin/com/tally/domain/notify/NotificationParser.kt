@@ -1,6 +1,6 @@
 package com.tally.domain.notify
 
-import com.tally.core.money.Pence
+import com.tally.core.money.Money
 import kotlinx.datetime.Instant
 
 /**
@@ -14,6 +14,8 @@ import kotlinx.datetime.Instant
  *   amount + card here, e.g. "£1.70 with Yonder ••0767".
  * @property bigText `EXTRA_BIG_TEXT` (the expanded line, when present).
  * @property postedAtMillis `StatusBarNotification.postTime`.
+ * @property countryIso the country the phone is in (`ca`, `se`), when known. It
+ *   settles a symbol that several currencies share, such as `$` or `kr`.
  */
 data class RawNotification(
     val packageName: String,
@@ -21,11 +23,12 @@ data class RawNotification(
     val text: String?,
     val bigText: String?,
     val postedAtMillis: Long,
+    val countryIso: String? = null,
 )
 
 /** A completed **outgoing** payment extracted from a [RawNotification]. */
 data class ParsedPayment(
-    val amount: Pence,
+    val amount: Money,
     val merchant: String,
     val occurredAt: Instant,
 )
@@ -43,7 +46,7 @@ private val DEBIT_VERBS =
 
 /**
  * Signals the notification is money **in** (not a spend) — parsing bails out.
- * A GBP expense app must never book a credit or refund as spending.
+ * An expense app must never book a credit or refund as spending.
  */
 private val CREDIT_SIGNALS =
     listOf("received", "credited", "refund", "money added", "added to your", "you got", "cashback")
@@ -58,13 +61,10 @@ private val NOISE_SIGNALS =
         "voucher", "you won", "you earned", "earn ",
     )
 
-/** £ amount: optional space, thousands-grouped whole part, optional 1–2 decimal digits. */
-private val AMOUNT_REGEX = Regex("""£\s?([0-9][0-9,]*)(?:\.([0-9]{1,2}))?""")
-
 /** "…to <merchant>" (P2P / bill) — capture up to a trailing clause or end of line. */
 private val TO_MERCHANT_REGEX =
     Regex(
-        """(?:paid|sent)\s+(?:£[0-9.,]+\s+)?to\s+(.+?)(?:\s+is\s+successful|\s+on\s|\s+using\s|\s+via\s|[.\n]|$)""",
+        """(?:paid|sent)\s+(?:$MONEY_PATTERN\s+)?to\s+(.+?)(?:\s+is\s+successful|\s+on\s|\s+using\s|\s+via\s|[.\n]|$)""",
         RegexOption.IGNORE_CASE,
     )
 
@@ -73,8 +73,7 @@ private val AT_MERCHANT_REGEX =
     Regex("""\bat\s+(.+?)(?:\s+on\s|\s+using\s|\s+via\s|[.\n]|$)""", RegexOption.IGNORE_CASE)
 
 /** Google Wallet's card line, e.g. "£1.70 with Yonder ••0767" — a strong purchase signal. */
-private val WITH_CARD_REGEX =
-    Regex("""£\s?[0-9][0-9,]*(?:\.[0-9]{1,2})?\s+with\s+\S""", RegexOption.IGNORE_CASE)
+private val WITH_CARD_REGEX = Regex("""$MONEY_PATTERN\s+with\s+\S""")
 
 /** A masked card number, e.g. "••0767" — glyph-tolerant. */
 private val CARD_MASK_REGEX = Regex("""[•·∙・‧⋅*]+\s?\d{3,4}""")
@@ -88,24 +87,25 @@ private val CARD_CLAUSE_REGEX = Regex("""\bwith\b.*""", RegexOption.IGNORE_CASE)
 
 /**
  * Extracts a completed outgoing payment from a payment-app notification, or null
- * when the text isn't a clear GBP spend. Deterministic and pure (no AI, no
- * Android) — the app is local-first and this is unit-tested without a device.
+ * when the text isn't a clear spend. Reads any currency (see [findMoney]).
+ * Deterministic and pure (no AI, no Android) — the app is local-first and this is
+ * unit-tested without a device.
  *
  * Handles the two real shapes seen from Google Pay / Wallet:
  *  - **Card purchase (UK Wallet):** merchant in the *title* ("SAINSBURYS"), body
- *    "£1.70 with Yonder ••0767" — no verb, so the `£… with …`/card-mask is the
+ *    "£1.70 with Yonder ••0767" — no verb, so the `<amount> with …`/card-mask is the
  *    purchase signal.
  *  - **P2P / older:** "You paid £12.00 to Tesco", "You spent £4.20 at Pret" —
  *    a debit verb and an inline "to/at" merchant.
  *
  * A notification qualifies only when: no credit/refund signal and no
- * promo/request signal; a positive `£` amount is present; a merchant can be
+ * promo/request signal; a positive amount with a currency is present; a merchant can be
  * resolved (inline "to/at", else the title); and there is a purchase signal
  * (debit verb, inline merchant, or the Wallet card line). The amount is integer
- * pence (never `Float`; £4.20 → 420) and [occurredAt] is the post time.
+ * minor units (never `Float`; £4.20 → 420) and [occurredAt] is the post time.
  */
 fun parsePayment(raw: RawNotification): ParsedPayment? {
-    val blob = listOfNotNull(raw.title, raw.text, raw.bigText).joinToString("\n").trim()
+    val blob = normaliseSpaces(listOfNotNull(raw.title, raw.text, raw.bigText).joinToString("\n")).trim()
     if (blob.isBlank()) return null
 
     val lower = blob.lowercase()
@@ -115,8 +115,12 @@ fun parsePayment(raw: RawNotification): ParsedPayment? {
     if (CREDIT_SIGNALS.any { signalText.contains(it) }) return null
     if (NOISE_SIGNALS.any { signalText.contains(it) }) return null
 
-    val amount = extractAmount(blob) ?: return null
-    if (amount.value <= 0) return null
+    // The title is usually the merchant, whose name can look like an amount, so it is read last.
+    val amount =
+        listOfNotNull(raw.text, raw.bigText, raw.title)
+            .firstNotNullOfOrNull { findMoney(normaliseSpaces(it), raw.countryIso) }
+            ?: return null
+    if (amount.minorUnits <= 0) return null
 
     val inlineMerchant = extractMerchant(blob)
     val hasDebitVerb = DEBIT_VERBS.any { lower.contains(it) }
@@ -135,19 +139,6 @@ fun parsePayment(raw: RawNotification): ParsedPayment? {
         merchant = merchant,
         occurredAt = Instant.fromEpochMilliseconds(raw.postedAtMillis),
     )
-}
-
-private fun extractAmount(blob: String): Pence? {
-    val match = AMOUNT_REGEX.find(blob) ?: return null
-    val whole = match.groupValues[1].replace(",", "").toLongOrNull() ?: return null
-    val fraction = match.groupValues[2]
-    val pennies =
-        when (fraction.length) {
-            0 -> 0L
-            1 -> fraction.toLong() * 10 // "£5.5" -> 50p
-            else -> fraction.toLong() // already two digits
-        }
-    return Pence(whole * 100 + pennies)
 }
 
 private fun extractMerchant(blob: String): String? {

@@ -21,4 +21,6 @@ fun Transaction.toRowUi(
         colorIndex = category?.colorIndex,
         subtitle = subtitle,
         share = if (isShared) myShare else null,
+        original = original?.format(),
+        awaitingRate = awaitingRate,
     )

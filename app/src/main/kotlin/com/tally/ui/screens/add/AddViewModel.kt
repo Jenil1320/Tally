@@ -2,6 +2,7 @@ package com.tally.ui.screens.add
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tally.core.money.Money
 import com.tally.core.money.Pence
 import com.tally.core.time.Clock
 import com.tally.domain.category.MerchantRuleStore
@@ -24,6 +25,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import java.math.BigDecimal
 import javax.inject.Inject
 
 private const val MAX_PENCE = 9_999_999_99L // £9,999,999.99 cap
@@ -52,6 +54,10 @@ enum class AmountField { Total, Share }
  * for every other category, and when the whole bill was the user's own.
  * [source] is kept from the loaded transaction, so editing an auto-captured
  * payment does not turn it into a manual one.
+ *
+ * [original] is what was charged, for a payment in another currency, and
+ * [gbpRate] is the rate that gave the GBP amount. A payment that still waits for
+ * a rate ([awaitingRate]) can be saved without a GBP amount.
  */
 data class AddUiState(
     val amountPence: Long = 0L,
@@ -68,6 +74,9 @@ data class AddUiState(
     val shareChoice: ShareChoice = ShareChoice.All,
     val customSharePence: Long? = null,
     val activeField: AmountField = AmountField.Total,
+    val original: Money? = null,
+    val gbpRate: BigDecimal? = null,
+    val awaitingRate: Boolean = false,
 ) {
     val amount: Pence get() = Pence(amountPence)
     val isEditing: Boolean get() = editingId != null
@@ -90,7 +99,18 @@ data class AddUiState(
     private val customShareMissing: Boolean
         get() = asksForShare && shareChoice == ShareChoice.Custom && customSharePence == null
 
-    val canSave: Boolean get() = amountPence > 0 && merchant.isNotBlank() && !saving && !customShareMissing
+    /** The line under the amount for a foreign payment, or null for a GBP one. */
+    val originalLabel: String?
+        get() {
+            val charged = original?.format() ?: return null
+            return when {
+                gbpRate != null -> "$charged at ${gbpRate.toPlainString()}"
+                awaitingRate -> "$charged, GBP to follow"
+                else -> charged
+            }
+        }
+
+    val canSave: Boolean get() = (amountPence > 0 || awaitingRate) && merchant.isNotBlank() && !saving && !customShareMissing
 }
 
 /**
@@ -152,6 +172,9 @@ class AddViewModel
                         editingId = editingId,
                         saving = false,
                         source = transaction.source,
+                        original = transaction.original,
+                        gbpRate = transaction.gbpRate,
+                        awaitingRate = transaction.awaitingRate,
                         shareChoice = choice,
                         customSharePence = custom,
                         activeField = AmountField.Total,
@@ -286,6 +309,7 @@ class AddViewModel
                         categoryId = state.selectedCategoryId,
                         source = TransactionSource.MANUAL,
                         myShare = state.myShare,
+                        original = state.original,
                     ),
                 )
                 resetForm()

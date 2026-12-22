@@ -15,7 +15,7 @@ That's it. There is no account, no sign-in, no profile, no email collection, no 
 
 ## What Tally never does
 
-- **Never sends transactions, balances, or notes off your phone.** No HTTP traffic in v1.0. CI fails the build if a network call escapes a `release` build outside the allow-list (none exists today).
+- **Never sends transactions, balances, or notes off your phone.** The app makes one kind of network request: to convert a payment in another currency, it asks `api.frankfurter.dev` for the exchange rate. The request holds the currency code and the date (for example "JPY, 20 December"). It never holds the amount, the merchant or anything that identifies you. As with any web request, the service can see your IP (Internet Protocol) address. If you never pay in another currency, there is no request.
 - **Never sends the raw SMS body anywhere.** Even when Cloud Sync ships in v1.1, the `smsRaw` column is excluded from the sync payload by data class.
 - **Never ships analytics / crash-reporting SDKs.** No Firebase Analytics, Amplitude, Mixpanel, Sentry, Bugsnag, Datadog, AppsFlyer, Crashlytics, Flurry, or kin. CI greps the merged dependency tree on every PR and fails if any of them appear. See `.github/workflows/ci.yml`.
 - **Never sells, shares, or trades any data.**
@@ -47,6 +47,8 @@ Tally only asks for permissions when you reach the screen that needs them:
 - **READ_SMS / RECEIVE_SMS** — only after you tap "Connect SMS" in Settings → SMS sources, and only for senders you specifically allow.
 - **Notification access** — only after you turn on "Capture from Google Pay" in Settings and grant it in system settings. This lets Tally read notifications from the payment apps it allow-lists (Google Pay / Wallet) to auto-log spending. It is off by default, you can pause it in-app without revoking the system grant, and it is read-only — Tally never posts, dismisses, or alters those notifications. The text is parsed on-device and discarded; nothing about it leaves your phone. (Technical note: `NotificationListenerService` cannot be scoped to one app by the OS, so the allow-list is enforced in Tally's own code — Tally ignores every notification from every other app.)
 - **USE_BIOMETRIC** — for the cold-start biometric prompt.
+
+- **INTERNET** — for exchange rates only, as described above. Android grants it at install and shows no prompt.
 
 No other permissions are requested.
 

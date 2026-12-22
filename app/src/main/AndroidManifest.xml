@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Exchange rates only: sends a currency code and a date. See ADR-0011 and PRIVACY.md. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:name=".TallyApp"

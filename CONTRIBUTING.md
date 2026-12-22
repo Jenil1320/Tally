@@ -41,4 +41,4 @@ docs(privacy): expand "what we never do"
 
 ## Out of scope (don't add without a new conversation)
 
-See §16 of the PM brief. Briefly: investments, income tracking, multi-currency, savings goals, badges/streaks, AI chat, multi-user, subscriptions discovery, bill negotiation, web/iOS.
+See §16 of the PM brief. Briefly: investments, income tracking, a second home currency (foreign payments are converted to GBP, ADR-0011), savings goals, badges/streaks, AI chat, multi-user, subscriptions discovery, bill negotiation, web/iOS.

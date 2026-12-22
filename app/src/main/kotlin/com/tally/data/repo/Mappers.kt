@@ -1,5 +1,6 @@
 package com.tally.data.repo
 
+import com.tally.core.money.Money
 import com.tally.core.money.Pence
 import com.tally.data.db.entity.CategoryEntity
 import com.tally.data.db.entity.TransactionEntity
@@ -26,6 +27,8 @@ internal fun TransactionEntity.toDomain(): Transaction =
         createdAt = Instant.fromEpochMilliseconds(createdAt),
         source = TransactionSource.valueOf(source),
         myShare = myShare?.let(::Pence),
+        original = originalCurrency?.let { currency -> originalAmount?.let { Money(it, currency) } },
+        gbpRate = gbpRate?.toBigDecimalOrNull(),
     )
 
 internal fun NewTransaction.toEntity(
@@ -44,6 +47,8 @@ internal fun NewTransaction.toEntity(
         smsRaw = null,
         deletedAt = null,
         myShare = myShare?.value,
+        originalAmount = original?.minorUnits,
+        originalCurrency = original?.currency,
     )
 
 internal fun CategoryEntity.toDomain(): Category =

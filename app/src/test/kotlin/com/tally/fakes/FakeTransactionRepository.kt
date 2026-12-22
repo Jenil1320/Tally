@@ -1,5 +1,7 @@
 package com.tally.fakes
 
+import com.tally.core.money.HOME_CURRENCY
+import com.tally.core.money.Money
 import com.tally.core.money.Pence
 import com.tally.core.time.Clock
 import com.tally.domain.model.NewTransaction
@@ -10,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.Instant
+import java.math.BigDecimal
 
 /** In-memory [TransactionRepository] for ViewModel tests. */
 class FakeTransactionRepository(
@@ -38,8 +41,11 @@ class FakeTransactionRepository(
         items.value =
             items.value.map { existing ->
                 if (existing.id == id) {
+                    val keepAmount = existing.original != null && draft.amount.isZero
+                    val amount = if (keepAmount) existing.amount else draft.amount
                     existing.copy(
-                        amount = draft.amount,
+                        amount = amount,
+                        gbpRate = existing.gbpRate.takeIf { amount == existing.amount },
                         merchant = draft.merchant,
                         note = draft.note,
                         categoryId = draft.categoryId,
@@ -67,6 +73,7 @@ class FakeTransactionRepository(
                 createdAt = clock.now(),
                 source = draft.source,
                 myShare = draft.myShare,
+                original = draft.original,
             )
         return id
     }
@@ -92,6 +99,18 @@ class FakeTransactionRepository(
             }
     }
 
+    override suspend fun awaitingRate(): List<Transaction> = items.value.filter { it.awaitingRate }
+
+    override suspend fun applyRate(
+        id: String,
+        amount: Pence,
+        rate: BigDecimal,
+    ): Boolean {
+        val waiting = items.value.any { it.id == id && it.awaitingRate }
+        if (waiting) items.value = items.value.map { if (it.id == id) it.copy(amount = amount, gbpRate = rate) else it }
+        return waiting
+    }
+
     override suspend fun topCategoryIds(limit: Int): List<String> =
         items.value
             .mapNotNull { it.categoryId }
@@ -103,13 +122,13 @@ class FakeTransactionRepository(
             .map { it.key }
 
     override suspend fun notificationTransactionExists(
-        amount: Pence,
+        charged: Money,
         merchant: String,
         occurredAt: Instant,
     ): Boolean =
         items.value.any {
             it.source == TransactionSource.NOTIFICATION &&
-                it.amount == amount &&
+                (it.original ?: Money(it.amount.value, HOME_CURRENCY)) == charged &&
                 it.merchant == merchant &&
                 it.occurredAt == occurredAt
         }

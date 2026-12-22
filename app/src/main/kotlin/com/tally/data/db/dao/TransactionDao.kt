@@ -50,15 +50,39 @@ interface TransactionDao {
         myShare: Long?,
     )
 
-    /** Count of live rows matching a source + amount + merchant + time — used to de-dup captures. */
+    /** Live foreign payments with no GBP amount yet. */
+    @Query(
+        "SELECT * FROM transactions " +
+            "WHERE deletedAt IS NULL AND originalCurrency IS NOT NULL AND gbpRate IS NULL AND amount = 0",
+    )
+    suspend fun awaitingRate(): List<TransactionEntity>
+
+    /** Sets the GBP amount and rate of a row that still waits for them. Returns the number of rows changed. */
+    @Query(
+        "UPDATE transactions SET amount = :amount, gbpRate = :gbpRate " +
+            "WHERE id = :id AND originalCurrency IS NOT NULL AND gbpRate IS NULL AND amount = 0",
+    )
+    suspend fun applyRate(
+        id: String,
+        amount: Long,
+        gbpRate: String,
+    ): Int
+
+    /**
+     * Count of live rows matching a source + charged amount + merchant + time, used
+     * to de-dup captures. [currency] is null for GBP. A foreign row is matched on
+     * what was charged, because its GBP amount changes when the rate arrives.
+     */
     @Query(
         "SELECT COUNT(*) FROM transactions " +
-            "WHERE deletedAt IS NULL AND source = :source AND amount = :amount " +
+            "WHERE deletedAt IS NULL AND source = :source " +
+            "AND originalCurrency IS :currency AND COALESCE(originalAmount, amount) = :charged " +
             "AND merchant = :merchant AND occurredAt = :occurredAt",
     )
     suspend fun countMatching(
         source: String,
-        amount: Long,
+        charged: Long,
+        currency: String?,
         merchant: String,
         occurredAt: Long,
     ): Int

@@ -17,5 +17,18 @@ val MIGRATION_1_2: Migration =
         }
     }
 
+/**
+ * Schema 2 to 3: adds the nullable foreign-currency columns to `transactions`.
+ * Existing rows are GBP, so all three stay null and nothing else changes.
+ */
+val MIGRATION_2_3: Migration =
+    object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `transactions` ADD COLUMN `originalAmount` INTEGER")
+            db.execSQL("ALTER TABLE `transactions` ADD COLUMN `originalCurrency` TEXT")
+            db.execSQL("ALTER TABLE `transactions` ADD COLUMN `gbpRate` TEXT")
+        }
+    }
+
 /** Every migration, in order. `TallyDatabase` must never fall back to a destructive reset. */
-val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
+val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)

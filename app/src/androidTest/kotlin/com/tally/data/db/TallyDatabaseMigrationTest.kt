@@ -74,6 +74,32 @@ class TallyDatabaseMigrationTest {
         db.close()
     }
 
+    @Test
+    fun migration2To3KeepsEveryRowAndLeavesTheForeignColumnsEmpty() {
+        helper.createDatabase(TEST_DB, 2).apply {
+            execSQL(
+                "INSERT INTO transactions " +
+                    "(id, amount, merchant, note, categoryId, occurredAt, createdAt, source, smsRaw, deletedAt, myShare) " +
+                    "VALUES ('t1', 3840, 'Dishoom', 'dinner', NULL, 1000, 1000, 'NOTIFICATION', NULL, NULL, 1920)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 3, true, MIGRATION_2_3)
+
+        db.query("SELECT amount, merchant, myShare, originalAmount, originalCurrency, gbpRate FROM transactions").use { cursor ->
+            assertThat(cursor.count).isEqualTo(1)
+            cursor.moveToFirst()
+            assertThat(cursor.getLong(0)).isEqualTo(3840L)
+            assertThat(cursor.getString(1)).isEqualTo("Dishoom")
+            assertThat(cursor.getLong(2)).isEqualTo(1920L)
+            assertThat(cursor.isNull(3)).isTrue()
+            assertThat(cursor.isNull(4)).isTrue()
+            assertThat(cursor.isNull(5)).isTrue()
+        }
+        db.close()
+    }
+
     private companion object {
         const val TEST_DB = "tally-migration-test"
     }

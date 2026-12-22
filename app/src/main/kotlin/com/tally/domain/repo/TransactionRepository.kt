@@ -1,10 +1,12 @@
 package com.tally.domain.repo
 
+import com.tally.core.money.Money
 import com.tally.core.money.Pence
 import com.tally.domain.model.NewTransaction
 import com.tally.domain.model.Transaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.Instant
+import java.math.BigDecimal
 
 /**
  * The source of truth for transactions (ARCHITECTURE §2). Screens subscribe to
@@ -29,6 +31,11 @@ interface TransactionRepository {
     /**
      * Applies [draft]'s editable fields to the transaction [id], preserving its
      * id, createdAt, smsRaw, and soft-delete state. No-op if [id] is unknown.
+     *
+     * The original currency amount is a record of what was charged, so it is kept
+     * and [NewTransaction.original] is ignored. A new GBP amount drops the stored
+     * rate, because the rate no longer explains it. A zero GBP amount on a foreign
+     * payment means "no GBP amount given", and leaves the stored one alone.
      */
     suspend fun update(
         id: String,
@@ -51,16 +58,29 @@ interface TransactionRepository {
         myShare: Pence?,
     )
 
+    /** Live foreign payments that have no GBP amount yet. */
+    suspend fun awaitingRate(): List<Transaction>
+
+    /**
+     * Gives a waiting foreign payment its GBP [amount] and the [rate] used. Returns
+     * false, and changes nothing, if the payment no longer waits for one.
+     */
+    suspend fun applyRate(
+        id: String,
+        amount: Pence,
+        rate: BigDecimal,
+    ): Boolean
+
     /** The most-used category ids across live rows, most-frequent first, up to [limit]. */
     suspend fun topCategoryIds(limit: Int): List<String>
 
     /**
-     * True if a notification-sourced transaction with this exact amount, merchant,
+     * True if a notification-sourced transaction that was charged this exact amount, merchant,
      * and time already exists — the de-dup guard so rescanning the notification
      * shade can't log the same payment twice.
      */
     suspend fun notificationTransactionExists(
-        amount: Pence,
+        charged: Money,
         merchant: String,
         occurredAt: Instant,
     ): Boolean
