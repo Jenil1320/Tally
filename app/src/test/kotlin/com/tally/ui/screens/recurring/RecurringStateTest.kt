@@ -30,7 +30,7 @@ class RecurringStateTest {
             )
         assertThat(s.groups.map { it.title }).containsExactly("Every month", "Every year").inOrder()
         assertThat(s.groups.flatMap { it.rows }.map { it.name to it.next })
-            .containsExactly("Phone" to "Today", "Rent" to "1 Jan 2027", "Domain" to "3 Feb 2027", "Cloud" to "20 Dec 2027").inOrder()
+            .containsExactly("Phone" to "Today", "Rent" to "1 Jan", "Domain" to "3 Feb 2027", "Cloud" to "20 Dec 2027").inOrder()
         assertThat(s.dueSoon).isEqualTo(Pence(146_250))
     }
 

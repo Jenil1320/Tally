@@ -9,6 +9,7 @@ import com.tally.domain.model.Category
 import com.tally.domain.repo.AutoDebitRepository
 import com.tally.domain.repo.CategoryRepository
 import com.tally.ui.model.dayLabel
+import com.tally.ui.model.shortDate
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -76,7 +77,8 @@ internal fun recurringState(
                     amount = debit.amount,
                     colorIndex = categories.find { it.id == debit.categoryId }?.colorIndex,
                     paysCard = debit.paysCard,
-                    next = dayLabel(next, today),
+                    // A monthly one is never more than a month away, so its year says nothing.
+                    next = if (debit.month == null && next != today) shortDate(next) else dayLabel(next, today),
                 )
             },
     )

@@ -54,7 +54,8 @@ fun monthAndYear(date: LocalDate): String = "${monthName(date)} ${date.year}"
 /** "Dec". */
 fun shortMonth(date: LocalDate): String = monthName(date).take(3)
 
-private fun shortDate(date: LocalDate): String = "${date.dayOfMonth} ${shortMonth(date)}"
+/** "14 Dec". */
+internal fun shortDate(date: LocalDate): String = "${date.dayOfMonth} ${shortMonth(date)}"
 
 /** "14 Dec 2026", "3 Nov to 14 Dec 2026", "28 Dec 2025 to 3 Jan 2026". */
 fun datesLabel(
