@@ -22,7 +22,7 @@ class PeriodTest {
     }
 
     @Test fun `chosen dates move by their own length`() {
-        val dates = Period(PeriodUnit.Dates, LocalDate(2026, 11, 3), LocalDate(2026, 12, 14))
+        val dates = Period(PeriodUnit.Custom, LocalDate(2026, 11, 3), LocalDate(2026, 12, 14))
         assertThat(dates.label).isEqualTo("3 Nov to 14 Dec 2026")
         assertThat(dates.previous().to).isEqualTo(LocalDate(2026, 11, 2))
         assertThat(dates.previous().days).isEqualTo(dates.days)
@@ -40,7 +40,7 @@ class PeriodTest {
 
     @Test fun `parts cover every day once, whatever the length`() {
         for (length in listOf(1, 31, 32, 124, 125, 1_098, 1_099, 3_000)) {
-            val period = Period(PeriodUnit.Dates, LocalDate.fromEpochDays(20_000), LocalDate.fromEpochDays(20_000 + length - 1))
+            val period = Period(PeriodUnit.Custom, LocalDate.fromEpochDays(20_000), LocalDate.fromEpochDays(20_000 + length - 1))
             val days = period.parts().flatMap { part -> (part.start.toEpochDays()..part.endInclusive.toEpochDays()).toList() }
             assertThat(days).isEqualTo((20_000 until 20_000 + length).toList())
             assertThat(period.parts().size).isAtMost(38)

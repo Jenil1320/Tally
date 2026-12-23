@@ -74,7 +74,7 @@ val Period.label: String
         when (unit) {
             PeriodUnit.Month -> monthAndYear(from)
             PeriodUnit.Year -> from.year.toString()
-            PeriodUnit.Week, PeriodUnit.Dates -> datesLabel(from, to)
+            PeriodUnit.Week, PeriodUnit.Custom -> datesLabel(from, to)
         }
 
 /** What one part of a chart is called. */

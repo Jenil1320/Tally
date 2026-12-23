@@ -53,7 +53,7 @@ internal fun DatesDialog(
                 onClick = {
                     state.selectedStartDateMillis?.let { first ->
                         val last = state.selectedEndDateMillis ?: first
-                        onPick(Period(PeriodUnit.Dates, first.toUtcDate(), last.toUtcDate()))
+                        onPick(Period(PeriodUnit.Custom, first.toUtcDate(), last.toUtcDate()))
                     }
                     onDismiss()
                 },

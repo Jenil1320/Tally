@@ -7,8 +7,8 @@ import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 
-/** The kinds of period the user can look at. [Dates] is any first and last day they choose. */
-enum class PeriodUnit { Week, Month, Year, Dates }
+/** The kinds of period the user can look at. [Custom] is any first and last day they choose. */
+enum class PeriodUnit { Week, Month, Year, Custom }
 
 /** A run of days, [from] and [to] included. */
 data class Period(
@@ -46,12 +46,12 @@ data class Period(
             PeriodUnit.Week -> of(unit, from.plus(steps * DAYS_IN_WEEK, DateTimeUnit.DAY))
             PeriodUnit.Month -> of(unit, from.plus(steps, DateTimeUnit.MONTH))
             PeriodUnit.Year -> of(unit, from.plus(steps, DateTimeUnit.YEAR))
-            PeriodUnit.Dates ->
+            PeriodUnit.Custom ->
                 copy(from = from.plus(steps * days, DateTimeUnit.DAY), to = to.plus(steps * days, DateTimeUnit.DAY))
         }
 
     companion object {
-        /** The week (from Monday), month or year that holds [date]. For [PeriodUnit.Dates], that one day. */
+        /** The week (from Monday), month or year that holds [date]. For [PeriodUnit.Custom], that one day. */
         fun of(
             unit: PeriodUnit,
             date: LocalDate,
@@ -63,7 +63,7 @@ data class Period(
                 }
                 PeriodUnit.Month -> Period(unit, date.firstOfMonth(), date.lastOfMonth())
                 PeriodUnit.Year -> Period(unit, LocalDate(date.year, 1, 1), LocalDate(date.year, 12, 31))
-                PeriodUnit.Dates -> Period(unit, date, date)
+                PeriodUnit.Custom -> Period(unit, date, date)
             }
     }
 }

@@ -24,9 +24,10 @@ import com.tally.ui.components.TIconButton
 import com.tally.ui.components.TIcons
 import com.tally.ui.components.TScreen
 import com.tally.ui.components.TScreenTitle
-import com.tally.ui.components.TSettingsButton
 import com.tally.ui.components.TText
 import com.tally.ui.theme.TallyTheme
+
+private val CALENDAR_UNITS = PeriodUnit.entries - PeriodUnit.Custom
 
 /** What the Insights screen can ask for, so [InsightsContent] can be drawn without a ViewModel. */
 internal data class InsightsActions(
@@ -37,14 +38,13 @@ internal data class InsightsActions(
     val onFilter: (SpendFilter) -> Unit = {},
     val onShowBy: (SpendBy) -> Unit = {},
     val onTransactionClick: (String) -> Unit = {},
-    val onOpenSettings: () -> Unit = {},
+    val onCustom: () -> Unit = {},
 )
 
 /** Insights: one period, with charts that answer to touch. */
 @Composable
 fun InsightsScreen(
     onTransactionClick: (String) -> Unit,
-    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: InsightsViewModel = hiltViewModel(),
 ) {
@@ -60,12 +60,12 @@ fun InsightsScreen(
             InsightsActions(
                 onPrevious = viewModel::previous,
                 onNext = viewModel::next,
-                onUnit = { if (it == PeriodUnit.Dates) choosingDates = true else viewModel.showUnit(it) },
+                onUnit = viewModel::showUnit,
                 onPeriod = viewModel::showPeriod,
                 onFilter = viewModel::showOnly,
                 onShowBy = viewModel::showBy,
                 onTransactionClick = onTransactionClick,
-                onOpenSettings = onOpenSettings,
+                onCustom = { choosingDates = true },
             ),
         modifier = modifier,
     )
@@ -83,15 +83,18 @@ internal fun InsightsContent(
     modifier: Modifier = Modifier,
 ) {
     TScreen(modifier = modifier) {
-        TScreenTitle(title = "Insights") { TSettingsButton(onClick = actions.onOpenSettings) }
+        TScreenTitle(title = "Insights") {
+            CustomDatesButton(chosen = state.period?.unit == PeriodUnit.Custom, onClick = actions.onCustom)
+        }
         if (!state.loaded) return@TScreen
         TChoiceBar(
-            options = PeriodUnit.entries.map { it.name },
-            selectedIndex = state.period?.unit?.ordinal ?: 0,
-            onSelect = { actions.onUnit(PeriodUnit.entries[it]) },
+            options = CALENDAR_UNITS.map { it.name },
+            // None of them while the tab shows dates that the user chose.
+            selectedIndex = CALENDAR_UNITS.indexOf(state.period?.unit),
+            onSelect = { actions.onUnit(CALENDAR_UNITS[it]) },
         )
         PeriodBar(state = state, actions = actions)
-        FilterBar(options = state.filters, selected = state.filter, onSelect = actions.onFilter)
+        FilterBar(options = state.filters, onSelect = actions.onFilter)
         if (state.empty) {
             TText(
                 text = state.sentence.orEmpty(),
@@ -102,7 +105,7 @@ internal fun InsightsContent(
             return@TScreen
         }
         THero(label = "Spent", amount = state.total, sentence = state.sentence)
-        state.chart?.let { SpendingOverTime(chart = it, color = state.chartColor(), actions = actions) }
+        state.chart?.let { SpendingOverTime(chart = it, actions = actions) }
         Facts(facts = state.facts)
         WhereItWent(state = state, actions = actions)
         if (state.changes.isNotEmpty()) WhatChanged(changes = state.changes)

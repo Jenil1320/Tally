@@ -85,7 +85,7 @@ class InsightsStateTest {
     }
 
     @Test fun `any dates can be a period, and the figures agree with each other`() {
-        val s = insights(Period(PeriodUnit.Dates, LocalDate(2026, 10, 12), LocalDate(2026, 10, 21)))
+        val s = insights(Period(PeriodUnit.Custom, LocalDate(2026, 10, 12), LocalDate(2026, 10, 21)))
         assertThat(s.title).isEqualTo("12 to 21 Oct 2026")
         assertThat(s.total).isEqualTo(Pence(13_000))
         assertThat(checkNotNull(s.chart).parts.sumOf { it.total.value }).isEqualTo(13_000)
@@ -109,6 +109,20 @@ class InsightsStateTest {
             .inOrder()
         assertThat(insights(Period.of(PeriodUnit.Year, LocalDate(2025, 1, 1)), SpendFilter.Of("eat")).filters.map { it.label })
             .containsExactly("All", "Eating out")
+    }
+
+    @Test fun `categories can be chosen together, and a second tap takes one away`() {
+        fun InsightsUiState.tap(label: String) = filters.single { it.label == label }.tap
+        val eating = insights(filter = insights().tap("Eating out"))
+        val both = insights(filter = eating.tap("Uncategorised"))
+        assertThat(both.total).isEqualTo(Pence(13_000))
+        assertThat(both.filters.filter { it.chosen }.map { it.label }).containsExactly("Eating out", "Uncategorised")
+        assertThat(both.rows.map { it.name }).containsExactly("Eating out", "Uncategorised").inOrder()
+
+        assertThat(both.tap("Eating out")).isEqualTo(SpendFilter.Of(null))
+        assertThat(eating.tap("Eating out")).isEqualTo(SpendFilter.All)
+        assertThat(both.tap("All")).isEqualTo(SpendFilter.All)
+        assertThat(insights(filter = SpendFilter.WithoutBills).tap("Rent")).isEqualTo(SpendFilter.Of("rent"))
     }
 
     @Test fun `without bills also leaves out rent`() {

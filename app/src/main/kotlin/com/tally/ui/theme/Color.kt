@@ -117,10 +117,10 @@ val darkColors =
         badTint = Color(0xFF4A2320),
         gauge = Color(0xFFE7ECE9),
         onGauge = Color(0xFF1E211F),
-        chart = Color(0xFF3FA67A),
+        chart = Color(0xFF5598E7),
         chartEarlier = Color(0xFF8A928D),
-        chartUp = Color(0xFFFFB066),
-        heat = listOf(Color(0xFF2A5A48), Color(0xFF357A60), Color(0xFF45A07C), Color(0xFF6CCBA2)),
+        chartUp = Color(0xFFD9822B),
+        heat = listOf(Color(0xFF35568A), Color(0xFF4574B5), Color(0xFF5B96DF), Color(0xFF94C2F7)),
         categories =
             listOf(
                 tone(0xFF4FB889, 0xFF1F3B2E),

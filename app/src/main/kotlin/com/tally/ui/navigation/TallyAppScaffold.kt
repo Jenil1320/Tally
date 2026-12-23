@@ -144,12 +144,11 @@ private fun Destinations(
             TransactionsScreen(
                 onTransactionClick = ::openPayment,
                 onAddClick = { openPayment(null) },
-                onOpenSettings = ::openSettings,
             )
         }
-        composable<Accounts> { AccountsScreen(onOpenSettings = ::openSettings) }
+        composable<Accounts> { AccountsScreen() }
         composable<Insights> {
-            InsightsScreen(onTransactionClick = ::openPayment, onOpenSettings = ::openSettings)
+            InsightsScreen(onTransactionClick = ::openPayment)
         }
         composable<Settings> { SettingsScreen(onBack = { navController.popBackStack() }) }
         // A payment rises a little as it opens, because it sits on top of the list.

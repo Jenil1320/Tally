@@ -40,7 +40,6 @@ import com.tally.ui.screens.insights.NumbersList
 import com.tally.ui.screens.insights.RunningChart
 import com.tally.ui.screens.insights.SpendBy
 import com.tally.ui.screens.insights.SpendFilter
-import com.tally.ui.screens.insights.chartColor
 import com.tally.ui.screens.insights.insightsState
 import com.tally.ui.screens.settings.BackupContent
 import com.tally.ui.screens.settings.BackupUiState
@@ -153,13 +152,13 @@ class ScreensScreenshotTest {
     @Test
     fun accounts() =
         inBothThemes(selected = 2) {
-            AccountsContent(sampleAccounts, accessGranted = true, onStartRecording = {}, onOpenSettings = {})
+            AccountsContent(sampleAccounts, accessGranted = true, onStartRecording = {})
         }
 
     @Test
     fun accountsNotRecording() =
         paparazzi.snapshot {
-            Frame(selected = 2) { AccountsContent(sampleAccounts, accessGranted = false, onStartRecording = {}, onOpenSettings = {}) }
+            Frame(selected = 2) { AccountsContent(sampleAccounts, accessGranted = false, onStartRecording = {}) }
         }
 
     @Test
@@ -174,6 +173,14 @@ class ScreensScreenshotTest {
     @Test
     fun insightsOneCategory() =
         inBothThemes(selected = 3) { InsightsContent(insightsOf(SpendBy.Shops, SpendFilter.Of("eat")), InsightsActions()) }
+
+    @Test
+    fun insightsCustom() {
+        val period = Period(PeriodUnit.Custom, LocalDate(2026, 10, 5), LocalDate(2026, 10, 21))
+        val view = InsightsView(period, sampleToday, SpendFilter.Of(sampleCategories.take(2).map { it.id }.toSet()))
+        val state = insightsState(sampleLedger, sampleCategories, limits, view, TimeZone.UTC)
+        inBothThemes(selected = 3) { InsightsContent(state, InsightsActions()) }
+    }
 
     @Test
     fun insightsYear() {
@@ -191,7 +198,7 @@ class ScreensScreenshotTest {
     fun insightsRunningTotal() =
         inBothThemes(selected = null) {
             val state = insightsOf(filter = SpendFilter.WithoutBills)
-            TScreen { RunningChart(checkNotNull(state.chart), state.chartColor(), selected = 11, onSelect = {}) }
+            TScreen { RunningChart(checkNotNull(state.chart), selected = 11, onSelect = {}) }
         }
 
     @OptIn(ExperimentalMaterial3Api::class)

@@ -19,10 +19,10 @@ import com.tally.ui.components.TButtonKind
 import com.tally.ui.components.TCard
 import com.tally.ui.components.TGroup
 import com.tally.ui.components.THero
+import com.tally.ui.components.TIconButton
 import com.tally.ui.components.TIcons
 import com.tally.ui.components.TScreen
 import com.tally.ui.components.TScreenTitle
-import com.tally.ui.components.TSettingsButton
 import com.tally.ui.components.TText
 import com.tally.ui.components.TTextAction
 import com.tally.ui.components.TTile
@@ -78,7 +78,7 @@ internal fun HomeContent(
 ) {
     TScreen(modifier = modifier) {
         TScreenTitle(title = state.monthName) {
-            TSettingsButton(onClick = actions.onOpenSettings)
+            TIconButton(icon = TIcons.Settings, contentDescription = "Settings", onClick = actions.onOpenSettings)
         }
         when {
             !state.loaded -> Unit

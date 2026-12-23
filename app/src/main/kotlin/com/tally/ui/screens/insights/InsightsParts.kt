@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,7 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,7 +22,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.tally.core.money.Pence
@@ -35,6 +36,8 @@ import com.tally.ui.components.TChoiceBar
 import com.tally.ui.components.TColumnChart
 import com.tally.ui.components.TGroup
 import com.tally.ui.components.TGroupTitle
+import com.tally.ui.components.TIcon
+import com.tally.ui.components.TIcons
 import com.tally.ui.components.TLegendKey
 import com.tally.ui.components.TLineChart
 import com.tally.ui.components.TNum
@@ -53,43 +56,74 @@ import com.tally.ui.model.tone
 import com.tally.ui.theme.TallyTheme
 import kotlin.math.absoluteValue
 
-/** A chart of one category wears that category's colour. */
-@Composable
-internal fun InsightsUiState.chartColor(): Color = filterColorIndex?.let { TallyTheme.colors.category(it).ink } ?: TallyTheme.colors.chart
-
-/** Narrows the whole tab to some of the payments. It scrolls sideways when there are many. */
+/**
+ * Narrows the whole tab to some of the payments. A category joins the ones already
+ * chosen, and shows a tick. The row scrolls sideways when there are many.
+ */
 @Composable
 internal fun FilterBar(
     options: List<FilterOption>,
-    selected: SpendFilter,
     onSelect: (SpendFilter) -> Unit,
 ) {
     if (options.size < 2) return
-    val colors = TallyTheme.colors
     Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         options.forEach { option ->
-            val chosen = option.filter == selected
-            Box(
+            Pill(
+                text = option.label,
+                chosen = option.chosen,
+                icon = TIcons.Check.takeIf { option.joins && option.chosen },
                 modifier =
-                    Modifier
-                        .clip(CircleShape)
-                        .background(if (chosen) colors.gauge else colors.card)
-                        .selectable(selected = chosen, role = Role.RadioButton, onClick = { onSelect(option.filter) })
-                        .heightIn(min = TallyTheme.spacing.minTouchTarget)
-                        .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                TText(
-                    text = option.label,
-                    style = TallyTheme.typography.row,
-                    color = if (chosen) colors.onGauge else colors.ink,
-                    maxLines = 1,
-                )
-            }
+                    if (option.joins) {
+                        Modifier.toggleable(value = option.chosen, role = Role.Checkbox) { onSelect(option.tap) }
+                    } else {
+                        Modifier.selectable(selected = option.chosen, role = Role.RadioButton) { onSelect(option.tap) }
+                    },
+            )
         }
+    }
+}
+
+/** Opens the calendar. It is filled while the tab shows dates that the user chose. */
+@Composable
+internal fun CustomDatesButton(
+    chosen: Boolean,
+    onClick: () -> Unit,
+) = Pill(
+    text = "Custom",
+    chosen = chosen,
+    icon = TIcons.Calendar,
+    modifier =
+        Modifier
+            .clickable(role = Role.Button, onClickLabel = "Choose the first and last day", onClick = onClick)
+            .semantics { selected = chosen },
+)
+
+/** [modifier] says what a tap does. It comes after the clip, so the ripple keeps the round shape. */
+@Composable
+private fun Pill(
+    text: String,
+    chosen: Boolean,
+    icon: ImageVector?,
+    modifier: Modifier,
+) {
+    val colors = TallyTheme.colors
+    val ink = if (chosen) colors.onGauge else colors.ink
+    Row(
+        modifier =
+            Modifier
+                .clip(CircleShape)
+                .background(if (chosen) colors.gauge else colors.card)
+                .then(modifier)
+                .heightIn(min = TallyTheme.spacing.minTouchTarget)
+                .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (icon != null) TIcon(icon = icon, tint = ink, size = 18.dp)
+        TText(text = text, style = TallyTheme.typography.row, color = ink, maxLines = 1)
     }
 }
 
@@ -99,7 +133,6 @@ private enum class ChartKind(val label: String) { Each("Amounts"), Running("Runn
 @Composable
 internal fun SpendingOverTime(
     chart: SpendChart,
-    color: Color,
     actions: InsightsActions,
 ) {
     var kind by remember { mutableStateOf(ChartKind.Each) }
@@ -120,8 +153,8 @@ internal fun SpendingOverTime(
                     onSelect = { kind = ChartKind.entries[it] },
                 )
                 when (kind) {
-                    ChartKind.Each -> AmountsChart(chart, color, selected) { selected = it }
-                    ChartKind.Running -> RunningChart(chart, color, selected) { selected = it }
+                    ChartKind.Each -> AmountsChart(chart, selected) { selected = it }
+                    ChartKind.Running -> RunningChart(chart, selected) { selected = it }
                 }
             }
             val part = selected?.takeIf { kind == ChartKind.Each }?.let { chart.parts[it] }
@@ -143,7 +176,6 @@ internal fun SpendingOverTime(
 @Composable
 private fun AmountsChart(
     chart: SpendChart,
-    color: Color,
     selected: Int?,
     onSelect: (Int) -> Unit,
 ) {
@@ -159,7 +191,7 @@ private fun AmountsChart(
         axis = chart.parts.map { it.axis },
         selected = selected,
         onSelect = onSelect,
-        color = color,
+        color = TallyTheme.colors.chart,
         description = "Column chart. The highest is ${highest.total.inWords()}, ${highest.label}. Use Numbers for the full list.",
     )
 }
@@ -167,7 +199,6 @@ private fun AmountsChart(
 @Composable
 internal fun RunningChart(
     chart: SpendChart,
-    color: Color,
     selected: Int?,
     onSelect: (Int) -> Unit,
 ) {
@@ -179,7 +210,7 @@ internal fun RunningChart(
     val hasEarlier = earlier.isNotEmpty() && earlier.last().value > 0
     Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
         TText(text = "By ${chart.parts[at.coerceAtMost(chart.parts.lastIndex)].label}", style = TallyTheme.typography.row)
-        LegendRow(color = color, name = "This period", amount = now.getOrNull(at))
+        LegendRow(color = TallyTheme.colors.chart, name = "This period", amount = now.getOrNull(at))
         if (hasEarlier) {
             LegendRow(
                 color = TallyTheme.colors.chartEarlier,
@@ -191,7 +222,7 @@ internal fun RunningChart(
     TLineChart(
         lines =
             listOfNotNull(
-                ChartLine(now, color),
+                ChartLine(now, TallyTheme.colors.chart),
                 ChartLine(earlier, TallyTheme.colors.chartEarlier).takeIf { hasEarlier },
             ),
         axis = axis,
@@ -285,11 +316,10 @@ internal fun WhereItWent(
             modifier = Modifier.padding(bottom = TallyTheme.spacing.gap),
         )
         TCard {
-            val color = state.chartColor()
             val shown = if (all || state.rows.size <= ROWS_AT_FIRST + 1) state.rows else state.rows.take(ROWS_AT_FIRST)
             shown.forEach { row ->
-                val narrows = row.filter != null && row.filter != state.filter
-                SpendLine(row = row, color = color, onClick = if (narrows) ({ actions.onFilter(checkNotNull(row.filter)) }) else null)
+                val narrows = row.filter != null && state.rows.size > 1
+                SpendLine(row = row, onClick = if (narrows) ({ actions.onFilter(checkNotNull(row.filter)) }) else null)
             }
             if (shown.size < state.rows.size) TRow(title = "Show all ${state.rows.size}", chevron = true, onClick = { all = true })
         }
@@ -299,7 +329,6 @@ internal fun WhereItWent(
 @Composable
 private fun SpendLine(
     row: SpendRow,
-    color: Color,
     onClick: (() -> Unit)?,
 ) {
     val colors = TallyTheme.colors
@@ -324,7 +353,7 @@ private fun SpendLine(
         ) { TNum(amount = row.total) }
         TShareBar(
             fraction = row.fraction,
-            color = color,
+            color = colors.chart,
             modifier = Modifier.padding(horizontal = TallyTheme.spacing.inner).padding(bottom = 10.dp),
         )
     }

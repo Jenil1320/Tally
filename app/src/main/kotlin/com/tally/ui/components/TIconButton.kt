@@ -38,12 +38,3 @@ fun TIconButton(
         TIcon(icon = icon, tint = colors.ink, contentDescription = contentDescription)
     }
 }
-
-/** Opens Settings. It is in the same corner of every tab. */
-@Composable
-fun TSettingsButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    TIconButton(icon = TIcons.Settings, contentDescription = "Settings", onClick = onClick, modifier = modifier)
-}

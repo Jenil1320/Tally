@@ -19,13 +19,16 @@ The owner used the new design on a phone, kept it, and asked for these changes:
 ## Decision
 
 - **The main figure sits on a plain card.** The selected tab has a grey pill, not a green one.
-- **Settings is a gear, in the same corner of all four tabs.**
+- **Settings is a gear, on Home only.** It was on all four tabs for one build. The owner did not
+  want it there, and the gear is easy to find on the first page.
 - **`ChosenTheme` is the app's root.** It reads the choice before the first frame. A test
   sets a dark phone and a light choice, and checks the colours on screen.
 - **Insights replaces Report.** A period is a week, a month, a year or any dates. Its name
-  always has the year.
+  always has the year. Any dates have their own "Custom" button in the header, because it
+  opens a calendar and the other three do not.
 - **One row of filters controls every figure below it.** "Without bills" leaves out rent,
   bills and subscriptions, because one rent payment hides all other columns.
+  Categories can be chosen together.
 - **Each chart answers one question:**
   - Columns: when did I spend? A tap shows a day's payments or opens a month.
   - Running total: am I ahead of the period before?
@@ -34,8 +37,8 @@ The owner used the new design on a phone, kept it, and asked for these changes:
   - Bars left and right of a middle line: what changed?
   - Grid of days and times: when do I use Google Pay? Payments added by hand are not in
     it, because their time is not exact.
-- **Colour.** One hue for amounts, or the category's own colour when one is chosen. The
-  hues were checked with a validator for contrast and colour blindness. Red still means
+- **Colour.** One hue for amounts: green in the light theme, blue in the dark theme. It does
+  not change with the filter. Orange is an increase. The hues were checked with a validator for contrast and colour blindness. Red still means
   overspend or delete only.
 - **Each chart has a list of its figures,** so no value depends on touch or sight.
 

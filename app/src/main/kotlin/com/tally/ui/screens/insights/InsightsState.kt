@@ -46,8 +46,17 @@ sealed interface SpendFilter {
     /** Everything except rent, bills and subscriptions, which would hide the rest in a chart. */
     data object WithoutBills : SpendFilter
 
-    /** One category. A null [categoryId] is the payments that have none. */
-    data class Of(val categoryId: String?) : SpendFilter
+    /** One category or more. A null id is the payments that have none. */
+    data class Of(val categoryIds: Set<String?>) : SpendFilter {
+        constructor(vararg categoryIds: String?) : this(categoryIds.toSet())
+    }
+}
+
+/** This filter with one category added, or taken away if it was there. With none left, it is [SpendFilter.All]. */
+private fun SpendFilter.toggled(categoryId: String?): SpendFilter {
+    val chosen = (this as? SpendFilter.Of)?.categoryIds.orEmpty()
+    val next = if (categoryId in chosen) chosen - categoryId else chosen + categoryId
+    return if (next.isEmpty()) SpendFilter.All else SpendFilter.Of(next)
 }
 
 /** How the list divides the total. */
@@ -61,9 +70,17 @@ sealed interface SpendMark {
     data class OfSource(val source: TransactionSource) : SpendMark
 }
 
+/**
+ * One choice in the row of filters.
+ *
+ * @property tap the filter after a tap. A category adds to the ones already chosen, or leaves them.
+ * @property joins true for a category, which can be chosen together with others.
+ */
 data class FilterOption(
-    val filter: SpendFilter,
     val label: String,
+    val chosen: Boolean,
+    val tap: SpendFilter,
+    val joins: Boolean,
 )
 
 /** One figure about the period, as text, with what it is. */
@@ -146,7 +163,6 @@ data class InsightsUiState(
     val canGoForward: Boolean = false,
     val filters: List<FilterOption> = emptyList(),
     val filter: SpendFilter = SpendFilter.All,
-    val filterColorIndex: Int? = null,
     val total: Pence = Pence.ZERO,
     val sentence: String? = null,
     val facts: List<Fact> = emptyList(),
@@ -196,7 +212,6 @@ internal fun insightsState(
             canGoForward = period.to < view.today,
             filters = filterOptions(inPeriod, categories, view.filter),
             filter = view.filter,
-            filterColorIndex = (view.filter as? SpendFilter.Of)?.categoryId?.let { byId[it]?.colorIndex },
             total = payments.total(),
             by = view.by,
             empty = payments.isEmpty(),
@@ -217,7 +232,7 @@ internal fun insightsState(
                 SpendBy.Shops -> shopRows(payments, byId)
                 SpendBy.Accounts -> accountRows(payments)
             },
-        changes = if (view.filter is SpendFilter.Of) emptyList() else changes(payments, earlier, categories),
+        changes = if ((view.filter as? SpendFilter.Of)?.categoryIds?.size == 1) emptyList() else changes(payments, earlier, categories),
         times = times(payments, timeZone),
         largest =
             payments
@@ -234,25 +249,36 @@ private fun SpendFilter.accepts(
     when (this) {
         SpendFilter.All -> true
         SpendFilter.WithoutBills -> categories[payment.transaction.categoryId]?.isPaidMonthly != true
-        is SpendFilter.Of -> payment.transaction.categoryId == categoryId
+        is SpendFilter.Of -> payment.transaction.categoryId in categoryIds
     }
 
-/** "All", "Without bills" when it differs from it, then each category with a payment. The chosen one is always there. */
+/** "All", "Without bills" when it differs from it, then each category with a payment. The chosen ones are always there. */
 private fun filterOptions(
     payments: List<DatedTransaction>,
     categories: List<Category>,
     chosen: SpendFilter,
 ): List<FilterOption> {
     val used = payments.map { it.transaction.categoryId }.toSet()
+    val shown = used + (chosen as? SpendFilter.Of)?.categoryIds.orEmpty()
+
+    fun option(
+        id: String?,
+        name: String,
+    ) = FilterOption(name, chosen is SpendFilter.Of && id in chosen.categoryIds, chosen.toggled(id), joins = true)
+
+    fun preset(
+        filter: SpendFilter,
+        name: String,
+    ) = FilterOption(name, chosen == filter, filter, joins = false)
     val hasBills = chosen == SpendFilter.WithoutBills || categories.any { it.isPaidMonthly && it.id in used }
     return buildList {
-        add(FilterOption(SpendFilter.All, "All"))
-        if (hasBills) add(FilterOption(SpendFilter.WithoutBills, "Without bills"))
+        add(preset(SpendFilter.All, "All"))
+        if (hasBills) add(preset(SpendFilter.WithoutBills, "Without bills"))
         categories
             .sortedBy { it.sortOrder }
-            .filter { it.id in used || chosen == SpendFilter.Of(it.id) }
-            .forEach { add(FilterOption(SpendFilter.Of(it.id), it.name)) }
-        if (null in used || chosen == SpendFilter.Of(null)) add(FilterOption(SpendFilter.Of(null), "Uncategorised"))
+            .filter { it.id in shown }
+            .forEach { add(option(it.id, it.name)) }
+        if (null in shown) add(option(null, "Uncategorised"))
     }
 }
 
@@ -261,7 +287,7 @@ private fun earlierName(
     today: LocalDate,
 ): String =
     when (period.unit) {
-        PeriodUnit.Dates -> if (period.days == 1) "the day before" else "the ${period.days} days before"
+        PeriodUnit.Custom -> if (period.days == 1) "the day before" else "the ${period.days} days before"
         else -> if (today in period && today != period.to) "this time last ${period.unit.name.lowercase()}" else period.previous().label
     }
 
@@ -341,7 +367,7 @@ private fun chart(
 private fun ClosedRange<LocalDate>.toPeriod(grain: Grain): Period? =
     when (grain) {
         Grain.Day -> null
-        Grain.Week -> Period(PeriodUnit.Dates, start, endInclusive)
+        Grain.Week -> Period(PeriodUnit.Custom, start, endInclusive)
         Grain.Month -> Period.of(PeriodUnit.Month, start)
         Grain.Year -> Period.of(PeriodUnit.Year, start)
     }
