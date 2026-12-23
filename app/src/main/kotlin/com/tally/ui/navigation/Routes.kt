@@ -19,7 +19,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable object Accounts
 
-@Serializable object Report
+@Serializable object Insights
 
 @Serializable object Settings
 
@@ -38,5 +38,5 @@ val topLevelDestinations: List<TopLevelDestination> =
         TopLevelDestination(Home, "Home", TIcons.Home),
         TopLevelDestination(Transactions, "Activity", TIcons.Activity),
         TopLevelDestination(Accounts, "Accounts", TIcons.Accounts),
-        TopLevelDestination(Report, "Report", TIcons.Report),
+        TopLevelDestination(Insights, "Insights", TIcons.Insights),
     )

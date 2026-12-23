@@ -19,6 +19,7 @@ import com.tally.ui.components.TNum
 import com.tally.ui.components.TRow
 import com.tally.ui.components.TScreen
 import com.tally.ui.components.TScreenTitle
+import com.tally.ui.components.TSettingsButton
 import com.tally.ui.components.TText
 import com.tally.ui.components.TTile
 import com.tally.ui.model.icon
@@ -36,6 +37,7 @@ import com.tally.ui.theme.TallyTheme
  */
 @Composable
 fun AccountsScreen(
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: AccountsViewModel = hiltViewModel(),
 ) {
@@ -50,6 +52,7 @@ fun AccountsScreen(
         state = state,
         accessGranted = accessGranted,
         onStartRecording = { setRecording(true) },
+        onOpenSettings = onOpenSettings,
         modifier = modifier,
     )
 }
@@ -59,10 +62,11 @@ internal fun AccountsContent(
     state: AccountsUiState,
     accessGranted: Boolean,
     onStartRecording: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     TScreen(modifier = modifier) {
-        TScreenTitle(title = "Accounts")
+        TScreenTitle(title = "Accounts") { TSettingsButton(onClick = onOpenSettings) }
         if (!state.loaded) return@TScreen
         TGroup(title = "Paid in ${state.monthName}") {
             state.sources.forEach { spend ->

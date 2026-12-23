@@ -112,13 +112,13 @@ fun THero(
             modifier
                 .fillMaxWidth()
                 .clip(TallyTheme.shapes.card)
-                .background(colors.brand)
+                .background(colors.card)
                 .padding(horizontal = TallyTheme.spacing.inner, vertical = 20.dp)
                 .semantics(mergeDescendants = true) {},
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        TNum(amount = amount, size = TNumSize.Large, color = colors.onBrand, animate = true)
-        TText(text = label, style = TallyTheme.typography.row, color = colors.onBrand)
-        if (sentence != null) TText(text = sentence, color = colors.onBrand)
+        TNum(amount = amount, size = TNumSize.Large, animate = true)
+        TText(text = label, style = TallyTheme.typography.row)
+        if (sentence != null) TText(text = sentence, color = colors.mid)
     }
 }

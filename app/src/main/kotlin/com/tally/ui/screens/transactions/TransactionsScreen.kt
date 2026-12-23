@@ -36,6 +36,7 @@ import com.tally.ui.components.TIconButton
 import com.tally.ui.components.TIcons
 import com.tally.ui.components.TNum
 import com.tally.ui.components.TScreenTitle
+import com.tally.ui.components.TSettingsButton
 import com.tally.ui.components.TText
 import com.tally.ui.components.TTextField
 import com.tally.ui.components.TTransactionRow
@@ -46,6 +47,7 @@ import com.tally.ui.theme.TallyTheme
 internal data class ActivityActions(
     val onTransactionClick: (String) -> Unit = {},
     val onAddClick: () -> Unit = {},
+    val onOpenSettings: () -> Unit = {},
     val onQueryChange: (String) -> Unit = {},
 )
 
@@ -54,6 +56,7 @@ internal data class ActivityActions(
 fun TransactionsScreen(
     onTransactionClick: (String) -> Unit,
     onAddClick: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: TransactionsViewModel = hiltViewModel(),
 ) {
@@ -64,7 +67,7 @@ fun TransactionsScreen(
     }
     TransactionsContent(
         state = state,
-        actions = ActivityActions(onTransactionClick, onAddClick, viewModel::onQueryChange),
+        actions = ActivityActions(onTransactionClick, onAddClick, onOpenSettings, viewModel::onQueryChange),
         modifier = modifier,
     )
 }
@@ -87,6 +90,7 @@ internal fun TransactionsContent(
     ) {
         TScreenTitle(title = "Activity") {
             THeaderButton(text = "Add", icon = TIcons.Add, onClickLabel = "Add a payment", onClick = actions.onAddClick)
+            TSettingsButton(onClick = actions.onOpenSettings)
         }
         SearchField(
             query = state.query,

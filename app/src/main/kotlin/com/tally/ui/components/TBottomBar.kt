@@ -37,7 +37,7 @@ data class TBarItem(
     val icon: ImageVector,
 )
 
-/** The bottom navigation: an icon over a label. The selected tab has a tinted pill and darker text. */
+/** The bottom navigation: an icon over a label. The selected tab has a grey pill and darker text. */
 @Composable
 fun TBottomBar(
     items: List<TBarItem>,
@@ -73,7 +73,7 @@ private fun BarItem(
     modifier: Modifier = Modifier,
 ) {
     val colors = TallyTheme.colors
-    val pill by animateColorAsState(if (selected) colors.tint else colors.card, TallyMotion.standard(), label = "pill")
+    val pill by animateColorAsState(if (selected) colors.line else colors.card, TallyMotion.standard(), label = "pill")
     Column(
         modifier =
             modifier
@@ -92,7 +92,7 @@ private fun BarItem(
             modifier = Modifier.size(width = 60.dp, height = 32.dp).clip(CircleShape).background(pill),
             contentAlignment = Alignment.Center,
         ) {
-            TIcon(icon = item.icon, tint = if (selected) colors.onTint else colors.mid, size = 22.dp)
+            TIcon(icon = item.icon, tint = if (selected) colors.ink else colors.mid, size = 22.dp)
         }
         CapFontScale(max = 1.4f) {
             TText(

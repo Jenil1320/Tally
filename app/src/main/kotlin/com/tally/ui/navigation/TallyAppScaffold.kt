@@ -42,7 +42,7 @@ import com.tally.ui.screens.accounts.AccountsScreen
 import com.tally.ui.screens.add.DeletedPayment
 import com.tally.ui.screens.add.PaymentScreen
 import com.tally.ui.screens.home.HomeScreen
-import com.tally.ui.screens.report.ReportScreen
+import com.tally.ui.screens.insights.InsightsScreen
 import com.tally.ui.screens.settings.SettingsScreen
 import com.tally.ui.screens.transactions.TransactionsScreen
 import com.tally.ui.theme.LocalReduceMotion
@@ -141,10 +141,16 @@ private fun Destinations(
             )
         }
         composable<Transactions> {
-            TransactionsScreen(onTransactionClick = ::openPayment, onAddClick = { openPayment(null) })
+            TransactionsScreen(
+                onTransactionClick = ::openPayment,
+                onAddClick = { openPayment(null) },
+                onOpenSettings = ::openSettings,
+            )
         }
-        composable<Accounts> { AccountsScreen() }
-        composable<Report> { ReportScreen() }
+        composable<Accounts> { AccountsScreen(onOpenSettings = ::openSettings) }
+        composable<Insights> {
+            InsightsScreen(onTransactionClick = ::openPayment, onOpenSettings = ::openSettings)
+        }
         composable<Settings> { SettingsScreen(onBack = { navController.popBackStack() }) }
         // A payment rises a little as it opens, because it sits on top of the list.
         composable<Payment>(

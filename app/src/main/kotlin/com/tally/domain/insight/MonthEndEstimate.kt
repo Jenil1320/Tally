@@ -17,6 +17,9 @@ fun LocalDate.lengthOfMonth(): Int {
 /** Seeded categories that are paid once a month, whatever the day. Matched by name because ids are minted per install. */
 private val PAID_MONTHLY = setOf("rent", "bills", "subscriptions")
 
+/** True for spending that comes once a month and does not change from day to day. */
+val Category.isPaidMonthly: Boolean get() = name.lowercase() in PAID_MONTHLY
+
 /** Before this day there is too little daily spending to project from. */
 private const val FIRST_ESTIMATE_DAY = 7
 
@@ -41,7 +44,7 @@ fun monthEndEstimate(
     daysInMonth: Int,
 ): Pence? {
     if (dayOfMonth < FIRST_ESTIMATE_DAY || dayOfMonth >= daysInMonth) return null
-    val monthlyIds = categories.filter { it.name.lowercase() in PAID_MONTHLY }.map { it.id }.toSet()
+    val monthlyIds = categories.filter { it.isPaidMonthly }.map { it.id }.toSet()
 
     fun List<Transaction>.spentIn(categoryId: String) = filter { it.categoryId == categoryId }.sumOf { it.amount.value }
 

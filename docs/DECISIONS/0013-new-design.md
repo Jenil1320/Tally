@@ -1,6 +1,6 @@
 # 0013: New design with four tabs and two themes
 
-- **Status:** Accepted
+- **Status:** Accepted. Report, the green main card and the place of Settings are replaced by [0014](0014-insights-dashboard.md)
 - **Date:** 2026-12-22
 - **Deciders:** Jenil (owner), Claude (engineering)
 - **Related:** [0003](0003-oklch-token-calibration.md), [0010](0010-eating-out-share.md), [0011](0011-foreign-currency-capture.md)

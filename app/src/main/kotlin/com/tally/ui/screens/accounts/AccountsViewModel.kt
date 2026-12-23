@@ -12,7 +12,7 @@ import com.tally.domain.model.TransactionSource.NOTIFICATION
 import com.tally.domain.notify.NotificationIngestPreferences
 import com.tally.domain.repo.TransactionRepository
 import com.tally.ui.model.SourceSpend
-import com.tally.ui.model.monthName
+import com.tally.ui.model.monthAndYear
 import com.tally.ui.model.sourceSpend
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,7 +55,7 @@ internal fun accountsState(
     val used = sourceSpend(month)
     val googlePay = used.find { it.source == NOTIFICATION } ?: SourceSpend(NOTIFICATION, 0, Pence.ZERO)
     return AccountsUiState(
-        monthName = monthName(today),
+        monthName = monthAndYear(today),
         // Google Pay is always there, because it is the one the app can record from.
         sources = listOf(googlePay) + used.filter { it.source != NOTIFICATION },
         recording = recording,

@@ -7,17 +7,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.tally.core.money.Pence
+import com.tally.domain.insight.Period
+import com.tally.domain.insight.PeriodUnit
 import com.tally.domain.model.Category
 import com.tally.domain.model.Transaction
 import com.tally.domain.model.TransactionSource
 import com.tally.ui.components.TBarItem
 import com.tally.ui.components.TBottomBar
+import com.tally.ui.components.TScreen
 import com.tally.ui.components.TSheetBody
 import com.tally.ui.components.TUndoBar
 import com.tally.ui.model.toRowUi
@@ -27,10 +32,16 @@ import com.tally.ui.screens.accounts.accountsState
 import com.tally.ui.screens.home.HomeActions
 import com.tally.ui.screens.home.HomeContent
 import com.tally.ui.screens.home.homeState
-import com.tally.ui.screens.report.ReportBy
-import com.tally.ui.screens.report.ReportContent
-import com.tally.ui.screens.report.ReportView
-import com.tally.ui.screens.report.reportState
+import com.tally.ui.screens.insights.DatesPicker
+import com.tally.ui.screens.insights.InsightsActions
+import com.tally.ui.screens.insights.InsightsContent
+import com.tally.ui.screens.insights.InsightsView
+import com.tally.ui.screens.insights.NumbersList
+import com.tally.ui.screens.insights.RunningChart
+import com.tally.ui.screens.insights.SpendBy
+import com.tally.ui.screens.insights.SpendFilter
+import com.tally.ui.screens.insights.chartColor
+import com.tally.ui.screens.insights.insightsState
 import com.tally.ui.screens.settings.BackupContent
 import com.tally.ui.screens.settings.BackupUiState
 import com.tally.ui.screens.settings.CategoryLimitRow
@@ -68,14 +79,21 @@ class ScreensScreenshotTest {
         limits: Map<String, Pence> = this.limits,
     ) = homeState(transactions, sampleCategories, limits, sampleToday, TimeZone.UTC)
 
-    private fun reportOf(by: ReportBy) =
-        reportState(
-            sampleLedger,
-            sampleCategories,
-            limits,
-            ReportView(LocalDate(2026, 10, 1), sampleToday, by),
-            TimeZone.UTC,
-        )
+    private fun insightsOf(
+        by: SpendBy = SpendBy.Categories,
+        filter: SpendFilter = SpendFilter.All,
+        unit: PeriodUnit = PeriodUnit.Month,
+    ) = insightsState(
+        sampleLedger,
+        sampleCategories,
+        limits,
+        InsightsView(Period.of(unit, sampleToday), sampleToday, filter, by),
+        TimeZone.UTC,
+    )
+
+    /** Tall enough to show the whole tab without a scroll. */
+    private fun tallScreen(fontScale: Float = 1f) =
+        paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(screenHeight = if (fontScale > 1f) 9_000 else 6_800, fontScale = fontScale))
 
     /** [selected] is null for a screen without the bottom bar. */
     private fun inBothThemes(
@@ -133,23 +151,66 @@ class ScreensScreenshotTest {
     }
 
     @Test
-    fun accounts() = inBothThemes(selected = 2) { AccountsContent(sampleAccounts, accessGranted = true, onStartRecording = {}) }
+    fun accounts() =
+        inBothThemes(selected = 2) {
+            AccountsContent(sampleAccounts, accessGranted = true, onStartRecording = {}, onOpenSettings = {})
+        }
 
     @Test
     fun accountsNotRecording() =
-        paparazzi.snapshot { Frame(selected = 2) { AccountsContent(sampleAccounts, accessGranted = false, onStartRecording = {}) } }
+        paparazzi.snapshot {
+            Frame(selected = 2) { AccountsContent(sampleAccounts, accessGranted = false, onStartRecording = {}, onOpenSettings = {}) }
+        }
 
     @Test
-    fun reportByCategory() = inBothThemes(selected = 3) { ReportContent(reportOf(ReportBy.Categories), {}, {}, {}) }
+    fun insights() = inBothThemes(selected = 3) { InsightsContent(insightsOf(), InsightsActions()) }
 
     @Test
-    fun reportByAccount() = inBothThemes(selected = 3) { ReportContent(reportOf(ReportBy.Accounts), {}, {}, {}) }
-
-    @Test
-    fun reportLargestText() {
-        paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(fontScale = 2f, screenHeight = 3600))
-        paparazzi.snapshot { Frame(selected = 3) { ReportContent(reportOf(ReportBy.Categories), {}, {}, {}) } }
+    fun insightsWhole() {
+        tallScreen()
+        inBothThemes(selected = 3) { InsightsContent(insightsOf(filter = SpendFilter.WithoutBills), InsightsActions()) }
     }
+
+    @Test
+    fun insightsOneCategory() =
+        inBothThemes(selected = 3) { InsightsContent(insightsOf(SpendBy.Shops, SpendFilter.Of("eat")), InsightsActions()) }
+
+    @Test
+    fun insightsYear() {
+        tallScreen()
+        paparazzi.snapshot { Frame(selected = 3) { InsightsContent(insightsOf(SpendBy.Shops, unit = PeriodUnit.Year), InsightsActions()) } }
+    }
+
+    @Test
+    fun insightsLargestText() {
+        tallScreen(fontScale = 2f)
+        paparazzi.snapshot { Frame(selected = 3) { InsightsContent(insightsOf(), InsightsActions()) } }
+    }
+
+    @Test
+    fun insightsRunningTotal() =
+        inBothThemes(selected = null) {
+            val state = insightsOf(filter = SpendFilter.WithoutBills)
+            TScreen { RunningChart(checkNotNull(state.chart), state.chartColor(), selected = 11, onSelect = {}) }
+        }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Test
+    fun insightsDates() =
+        inBothThemes(selected = null) {
+            val state =
+                rememberDateRangePickerState(
+                    initialSelectedStartDateMillis = Instant.parse("2026-10-05T00:00:00Z").toEpochMilliseconds(),
+                    initialSelectedEndDateMillis = Instant.parse("2026-10-21T00:00:00Z").toEpochMilliseconds(),
+                )
+            DatesPicker(state = state)
+        }
+
+    @Test
+    fun insightsNumbers() =
+        paparazzi.snapshot {
+            Frame(selected = null) { TSheetBody(title = "Spending over time") { NumbersList(checkNotNull(insightsOf().chart)) } }
+        }
 
     @Test
     fun settings() {
