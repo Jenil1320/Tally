@@ -16,7 +16,7 @@ so it lands the first goldens. Two frictions surfaced:
    `android-junit5` plugin). Paparazzi exposes a JUnit 4 `@Rule`, which the
    platform does not run natively.
 2. **Cross-OS rendering.** Goldens are recorded on the developer's machine
-   (Windows). Paparazzi rasterises the bundled Geist fonts via the host JDK's
+   (Windows). Paparazzi rasterises the bundled fonts via the host JDK's
    font engine, which differs at the sub-pixel level between Windows and the
    Linux CI runner — so a byte-exact verify can fail on CI against Windows
    goldens even when nothing visually regressed.
@@ -40,7 +40,7 @@ The logic unit tests (Pence, Oklch, …) remain enforced on CI.
   Linux (a `recordPaparazziDebug` job, or commit Linux goldens) and drop the
   exclusion to enforce in CI.
 - **Neutral:** `verifyPaparazziDebug` is no longer a CI step; it is a local
-  command. The Geist fonts must be fetched before running it locally.
+  command. The fonts are in the repository.
 
 ## Alternatives considered
 

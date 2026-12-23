@@ -101,4 +101,8 @@ interface TransactionDao {
         id: String,
         deletedAt: Long,
     )
+
+    /** Puts a soft-deleted row back. */
+    @Query("UPDATE transactions SET deletedAt = NULL WHERE id = :id")
+    suspend fun restore(id: String)
 }

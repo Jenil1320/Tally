@@ -2,13 +2,14 @@ package com.tally.ui.screens.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.tally.core.money.MoneyFormat
 import com.tally.core.money.Pence
 import com.tally.domain.insight.CategoryLimitStore
 import com.tally.domain.notify.NotificationIngestPreferences
 import com.tally.domain.reminder.ReminderPreferences
 import com.tally.domain.reminder.ReminderScheduler
 import com.tally.domain.repo.CategoryRepository
+import com.tally.ui.theme.ThemeChoice
+import com.tally.ui.theme.ThemePreferences
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,26 +19,26 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** One category as shown in the limits editor. [limitText] is blank when unset. */
+/** One category and its monthly limit, or null when it has none. */
 data class CategoryLimitRow(
     val categoryId: String,
     val name: String,
     val colorIndex: Int,
-    val limitText: String,
+    val limit: Pence?,
 )
 
 data class SettingsUiState(
     val reminderEnabled: Boolean = true,
     val reminderTime: String = "22:00",
     val captureEnabled: Boolean = false,
+    val theme: ThemeChoice = ThemeChoice.Phone,
     val limitRows: List<CategoryLimitRow> = emptyList(),
     val loaded: Boolean = false,
 )
 
 /**
- * Backs the Settings screen: the daily-reminder toggle (M2) and the payment
- * notification-capture toggle (M4). Capture-enabled is Tally's own switch; the
- * screen separately checks the OS "Notification access" grant.
+ * Backs the Settings screen. `captureEnabled` is the app's own switch for Google Pay
+ * payments; the screen separately checks the phone's "Notification access" grant.
  */
 @HiltViewModel
 class SettingsViewModel
@@ -47,6 +48,7 @@ class SettingsViewModel
         private val reminderScheduler: ReminderScheduler,
         private val notificationIngestPreferences: NotificationIngestPreferences,
         private val categoryLimitStore: CategoryLimitStore,
+        private val themePreferences: ThemePreferences,
         categoryRepository: CategoryRepository,
     ) : ViewModel() {
         val uiState: StateFlow<SettingsUiState> =
@@ -55,39 +57,36 @@ class SettingsViewModel
                 notificationIngestPreferences.enabled,
                 categoryRepository.observeAll(),
                 categoryLimitStore.limits,
-            ) { reminder, captureEnabled, categories, limits ->
+                themePreferences.choice,
+            ) { reminder, captureEnabled, categories, limits, theme ->
                 SettingsUiState(
                     reminderEnabled = reminder.enabled,
                     reminderTime = "%02d:%02d".format(reminder.hour, reminder.minute),
                     captureEnabled = captureEnabled,
+                    theme = theme,
                     limitRows =
                         categories.map { category ->
                             CategoryLimitRow(
                                 categoryId = category.id,
                                 name = category.name,
                                 colorIndex = category.colorIndex,
-                                limitText =
-                                    limits[category.id]
-                                        ?.let { MoneyFormat.format(it, symbol = false, grouped = false) }
-                                        .orEmpty(),
+                                limit = limits[category.id],
                             )
                         },
                     loaded = true,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
-        /**
-         * Applies a typed limit for [categoryId]. Blank clears it; anything that
-         * isn't a valid GBP amount is ignored, so a half-typed value never wipes
-         * a saved limit.
-         */
+        /** Sets the monthly limit for [categoryId]. Null clears it. */
         fun setCategoryLimit(
             categoryId: String,
-            text: String,
+            limit: Pence?,
         ) {
-            val trimmed = text.trim()
-            val limit: Pence? = if (trimmed.isEmpty()) null else MoneyFormat.parse(trimmed) ?: return
             viewModelScope.launch { categoryLimitStore.setLimit(categoryId, limit) }
+        }
+
+        fun setTheme(choice: ThemeChoice) {
+            viewModelScope.launch { themePreferences.setChoice(choice) }
         }
 
         fun setReminderEnabled(enabled: Boolean) {

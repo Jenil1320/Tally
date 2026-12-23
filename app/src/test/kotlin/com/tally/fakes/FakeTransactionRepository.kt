@@ -19,6 +19,7 @@ class FakeTransactionRepository(
     private val clock: Clock,
 ) : TransactionRepository {
     private val items = MutableStateFlow<List<Transaction>>(emptyList())
+    private val deleted = mutableListOf<Transaction>()
     private var nextId = 0
 
     override fun observeAll(): Flow<List<Transaction>> = items.map { list -> list.sortedByDescending { it.occurredAt } }
@@ -134,7 +135,13 @@ class FakeTransactionRepository(
         }
 
     override suspend fun softDelete(id: String) {
+        deleted.addAll(items.value.filter { it.id == id })
         items.value = items.value.filterNot { it.id == id }
+    }
+
+    override suspend fun restore(id: String) {
+        items.value += deleted.filter { it.id == id }
+        deleted.removeAll { it.id == id }
     }
 
     override suspend fun countLive(): Int = items.value.size

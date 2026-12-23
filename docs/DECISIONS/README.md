@@ -61,3 +61,4 @@ elaborates.
 - [0010 — Log your share of an eating-out bill, as a footnote](0010-eating-out-share.md)
 - [0011 — Capture payments in every currency, with a GBP amount](0011-foreign-currency-capture.md)
 - [0012: Export and import the data as one JSON file](0012-export-and-import.md)
+- [0013: New design with four tabs and two themes](0013-new-design.md)

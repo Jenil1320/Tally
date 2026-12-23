@@ -30,3 +30,18 @@ fun dayLabel(
             }
         }
     }
+
+/** A day group's title: "Today", "Yesterday" or "Monday 16 November" (with the year if it is not this one). */
+fun dayTitle(
+    date: LocalDate,
+    today: LocalDate,
+): String =
+    when (date) {
+        today -> "Today"
+        today.minus(1, DateTimeUnit.DAY) -> "Yesterday"
+        else -> {
+            val weekday = date.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() }
+            val year = if (date.year == today.year) "" else " ${date.year}"
+            "$weekday ${date.dayOfMonth} ${monthName(date)}$year"
+        }
+    }

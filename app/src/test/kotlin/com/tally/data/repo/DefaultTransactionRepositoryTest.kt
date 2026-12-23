@@ -64,6 +64,15 @@ class DefaultTransactionRepositoryTest {
             assertThat(dao.findById(id)!!.deletedAt).isEqualTo(5_000L)
         }
 
+    @Test fun `restore brings a deleted row back unchanged`() =
+        runTest {
+            val id = repository.add(draft())
+            val before = repository.observeAll().first()
+            repository.softDelete(id)
+            repository.restore(id)
+            assertThat(repository.observeAll().first()).isEqualTo(before)
+        }
+
     @Test fun `findById returns the domain transaction or null`() =
         runTest {
             val id = repository.add(draft())

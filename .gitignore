@@ -35,10 +35,6 @@ keystore.properties
 Thumbs.db
 ehthumbs.db
 
-# Fetched font binaries (see scripts/fetch-geist-fonts.*)
-app/src/main/assets/fonts/*.ttf
-app/src/main/assets/fonts/*.otf
-
 # Paparazzi failure diffs (CI uploads these as artifacts; not committed)
 **/out/failures/
 

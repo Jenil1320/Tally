@@ -130,6 +130,11 @@ class DefaultTransactionRepository
                 dao.softDelete(id, clock.nowMillis())
             }
 
+        override suspend fun restore(id: String) =
+            withContext(ioDispatcher) {
+                dao.restore(id)
+            }
+
         override suspend fun countLive(): Int =
             withContext(ioDispatcher) {
                 dao.countLive()

@@ -10,24 +10,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import com.tally.ui.navigation.TallyAppScaffold
 import com.tally.ui.theme.TallyTheme
+import com.tally.ui.theme.ThemePreferences
 import com.tally.work.CaptureNotifier
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 /**
  * Launcher activity. Owns the Compose root and applies privacy/UX guarantees
  * required by the constitution:
  *
  *  - `FLAG_SECURE` — task-switcher previews never expose balances (§12).
- *  - Edge-to-edge — Tally draws its own status/navigation bar backgrounds.
- *  - Single dark theme — no `DayNight` toggle (N1).
+ *  - Edge-to-edge: the app draws its own status and navigation bar backgrounds.
+ *  - Light and dark themes: the user's choice, or the same as the phone.
  *
  * Also honours the deep link from a capture notification: tapping one carries
  * [CaptureNotifier.EXTRA_EDIT_TRANSACTION_ID], which opens that transaction in
- * the edit sheet (works on cold start and via [onNewIntent] when already open —
+ * the payment screen (works on cold start and via [onNewIntent] when already open —
  * the activity is `singleTop`).
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var themePreferences: ThemePreferences
+
     private val editTransactionId = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {

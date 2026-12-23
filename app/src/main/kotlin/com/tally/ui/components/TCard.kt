@@ -1,83 +1,124 @@
 package com.tally.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ripple
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.tally.ui.theme.TallyMotion
+import com.tally.core.money.Pence
 import com.tally.ui.theme.TallyTheme
 
-/**
- * The surface atom: a rounded panel on the `bg1` surface colour, used for
- * transaction rows, insight panels, and grouped settings. It carries a soft
- * hairline ([border]) rather than a shadow, so elevation comes from luminance
- * and the screen stays flat and calm.
- *
- * When [onClick] is supplied the whole card becomes a button (ripple, a slight
- * press-in, and the `Button` role for TalkBack); leave it null for static content.
- */
+/** The surface that holds rows. It has the small space above the first row and below the last. */
 @Composable
 fun TCard(
     modifier: Modifier = Modifier,
-    color: Color = TallyTheme.colors.bg1,
-    shape: Shape = TallyTheme.shapes.card,
-    border: Boolean = true,
-    onClick: (() -> Unit)? = null,
-    onClickLabel: String? = null,
-    contentPadding: PaddingValues = PaddingValues(TallyTheme.spacing.lg),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val lineColor = TallyTheme.colors.lineSoft
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && onClick != null) PRESSED_SCALE else 1f,
-        animationSpec = TallyMotion.standard(),
-        label = "cardPress",
-    )
     Column(
         modifier =
             modifier
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .clip(shape)
-                .background(color)
-                .then(if (border) Modifier.border(1.dp, lineColor, shape) else Modifier)
-                .then(
-                    if (onClick != null) {
-                        Modifier.clickable(
-                            interactionSource = interactionSource,
-                            indication = ripple(),
-                            role = Role.Button,
-                            onClickLabel = onClickLabel,
-                            onClick = onClick,
-                        )
-                    } else {
-                        Modifier
-                    },
-                )
-                .padding(contentPadding),
+                .fillMaxWidth()
+                .clip(TallyTheme.shapes.card)
+                .background(TallyTheme.colors.card)
+                .padding(vertical = 6.dp),
         content = content,
     )
 }
 
-private const val PRESSED_SCALE = 0.985f
+/** A title with its card below it. [trailing] holds a total or a [TTextAction]. */
+@Composable
+fun TGroup(
+    title: String,
+    modifier: Modifier = Modifier,
+    trailing: @Composable () -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        TGroupTitle(title = title, trailing = trailing)
+        TCard(content = content)
+    }
+}
+
+/** The title row of a [TGroup], for a group whose content is not a card. */
+@Composable
+fun TGroupTitle(
+    title: String,
+    modifier: Modifier = Modifier,
+    trailing: @Composable () -> Unit = {},
+) {
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = TallyTheme.spacing.minTouchTarget)
+                .padding(horizontal = TallyTheme.spacing.inner),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(TallyTheme.spacing.gap),
+    ) {
+        TText(
+            text = title,
+            style = TallyTheme.typography.group,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        trailing()
+    }
+}
+
+/** A word that acts, on the right of a group title: "See all". It keeps a 44 dp hit area. */
+@Composable
+fun TTextAction(
+    text: String,
+    onClick: () -> Unit,
+    onClickLabel: String,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier =
+            modifier
+                .clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
+                .sizeIn(minWidth = TallyTheme.spacing.minTouchTarget, minHeight = TallyTheme.spacing.minTouchTarget),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        TText(text = text, style = TallyTheme.typography.row, color = TallyTheme.colors.onTint, maxLines = 1)
+    }
+}
+
+/** The main figure of a screen: the amount first, then what it is, and one sentence about it. */
+@Composable
+fun THero(
+    label: String,
+    amount: Pence,
+    sentence: String?,
+    modifier: Modifier = Modifier,
+) {
+    val colors = TallyTheme.colors
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(TallyTheme.shapes.card)
+                .background(colors.brand)
+                .padding(horizontal = TallyTheme.spacing.inner, vertical = 20.dp)
+                .semantics(mergeDescendants = true) {},
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        TNum(amount = amount, size = TNumSize.Large, color = colors.onBrand, animate = true)
+        TText(text = label, style = TallyTheme.typography.row, color = colors.onBrand)
+        if (sentence != null) TText(text = sentence, color = colors.onBrand)
+    }
+}

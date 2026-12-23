@@ -1,30 +1,36 @@
 package com.tally.ui.components
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import com.tally.ui.theme.TallyTheme
 
 /**
- * The base text atom. A thin wrapper over Material 3 [Text] that defaults to
- * Tally's body style and high-emphasis text colour, so screen code never spells
- * out a font or colour for ordinary prose. Use the `TallyTheme.typography.*`
- * styles for other roles (titles, captions, labels).
+ * The base text atom. It defaults to running text in the main tone. Use the
+ * `TallyTheme.typography` styles for other roles.
  *
- * Numbers do **not** go through here — money and counts render via `TNum`.
+ * An amount that stands on its own goes through [TNum], not through here. An
+ * amount inside a sentence is text (see `ui/model/Wording.kt`).
  */
 @Composable
 fun TText(
     text: String,
     modifier: Modifier = Modifier,
-    style: TextStyle = TallyTheme.typography.body,
-    color: Color = TallyTheme.colors.textHi,
+    style: TextStyle = TallyTheme.typography.text,
+    color: Color = TallyTheme.colors.ink,
     maxLines: Int = Int.MAX_VALUE,
-    overflow: TextOverflow = TextOverflow.Clip,
+    overflow: TextOverflow = TextOverflow.Ellipsis,
     textAlign: TextAlign? = null,
 ) {
     Text(
@@ -35,5 +41,50 @@ fun TText(
         maxLines = maxLines,
         overflow = overflow,
         textAlign = textAlign,
+    )
+}
+
+/**
+ * Text on one line that gets smaller when it is wider than its space, so a large
+ * amount or a large system font never cuts it off.
+ */
+@Composable
+fun TFitText(
+    text: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    color: Color = TallyTheme.colors.ink,
+) {
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier = modifier) {
+        val width = measurer.measure(text, style, softWrap = false, maxLines = 1).size.width
+        val scale = if (width > constraints.maxWidth) constraints.maxWidth.toFloat() / width else 1f
+        // A hair under the exact ratio, so rounding never clips the last digit.
+        // Scaled in pixels, because Android enlarges small and large text by different amounts.
+        val fitted =
+            if (scale < 1f) {
+                with(LocalDensity.current) { style.copy(fontSize = (style.fontSize.toPx() * scale * FIT_MARGIN).toSp()) }
+            } else {
+                style
+            }
+        Text(text = text, style = fitted, color = color, maxLines = 1, softWrap = false)
+    }
+}
+
+private const val FIT_MARGIN = 0.98f
+
+/**
+ * Limits how much the system font size enlarges [content]. For short labels in a
+ * fixed space only (tabs, choices), where larger text would be cut off.
+ */
+@Composable
+fun CapFontScale(
+    max: Float,
+    content: @Composable () -> Unit,
+) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(max)),
+        content = content,
     )
 }

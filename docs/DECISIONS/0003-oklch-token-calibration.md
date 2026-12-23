@@ -1,6 +1,6 @@
 # 0003 — Calibrate OKLCH tokens to the committed splash hex
 
-- **Status:** Accepted
+- **Status:** Superseded by [0013](0013-new-design.md)
 - **Date:** 2026-06-14
 - **Deciders:** Pranav (PM), Claude (engineering)
 - **Related:** PR2 (theme + atoms), [0001](0001-tech-stack.md), `colors.xml`, `OklchTest`

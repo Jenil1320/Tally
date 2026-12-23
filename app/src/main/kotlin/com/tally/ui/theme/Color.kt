@@ -4,130 +4,123 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
+/** One category's pair of colours: [ink] for its icon and chart slice, [tile] for the square behind the icon. */
+@Immutable
+data class Tone(
+    val ink: Color,
+    val tile: Color,
+)
+
 /**
- * Tally's semantic colour roles, resolved from the design-canvas OKLCH tokens.
+ * The colour roles, in a light and a dark set ([lightColors], [darkColors]).
  *
- * Compose components read colour from here via [LocalTallyColors] (and through
- * the `TallyTheme.colors` accessor) rather than from `MaterialTheme`, because
- * Tally's roles (`bg0..bg3`, `textHi/Mid/Lo`, jewel accent, category dots) do
- * not map cleanly onto Material 3's scheme. The neutral ramp is hue 250 at very
- * low chroma; accents come from the chosen [Jewel].
- *
- * Three anchors are contractually fixed and covered by `OklchTest` — `bg0`
- * (#14181B), `textHi` (#F9FAFA), and the default emerald accent (#33C798). Their
- * OKLCH inputs are calibrated to render to those exact committed hex values, so
- * the pre-Compose splash (`res/values/colors.xml`) and the Compose surface are
- * the same colour. See ADR-0003.
+ * Components read them through `TallyTheme.colors`, not `MaterialTheme`. The
+ * values are the ones in the approved design (ADR-0013). `ground` is also in
+ * `res/values(-night)/colors.xml`, so the first frame matches the splash.
  */
 @Immutable
 data class TallyColors(
-    // Background / surface ramp (darkest → lightest).
-    val bg0: Color,
-    val bg1: Color,
-    val bg2: Color,
-    val bg3: Color,
+    val isDark: Boolean,
+    // The page, and the cards that sit on it.
+    val ground: Color,
+    val card: Color,
+    // Text: the main tone and the quiet one.
+    val ink: Color,
+    val mid: Color,
+    // Tracks, and the tile of a payment with no category.
     val line: Color,
-    val lineSoft: Color,
-    // Text ramp (brightest → faintest).
-    val textHi: Color,
-    val textMid: Color,
-    val textLo: Color,
-    val textDim: Color,
-    // Accent, from the active jewel.
-    val accent: Color,
-    val accentDim: Color,
-    val accentWash: Color,
-    val onAccent: Color,
-    // Semantic (fixed regardless of jewel).
-    val positive: Color,
-    val warning: Color,
-    val danger: Color,
-    // Ordered palette for category dots / chart series.
-    val categories: List<Color>,
+    // The one main action or figure of a screen.
+    val brand: Color,
+    val onBrand: Color,
+    // A softer action, and the selected tab.
+    val tint: Color,
+    val onTint: Color,
+    // Overspend and delete.
+    val bad: Color,
+    val badTint: Color,
+    // Limit rings, switches and the selected choice.
+    val gauge: Color,
+    val onGauge: Color,
+    val categories: List<Tone>,
 ) {
-    /** Deterministic category colour for an index (wraps the palette). */
-    fun category(index: Int): Color = categories[((index % categories.size) + categories.size) % categories.size]
+    /** The tone for a category's stored colour index. It never changes for a category. */
+    fun category(index: Int): Tone = categories[index.mod(categories.size)]
 }
 
-/**
- * The neutral + semantic tokens shared by every jewel.
- *
- * `bg0` and `textHi` are *calibrated* OKLCH — the L/C/H that round-trip to the
- * committed splash hex in `colors.xml` exactly (see ADR-0003). The intermediate
- * surfaces and text tones are then derived by walking lightness up/down the same
- * hue (240) at low chroma, which keeps the ramp perceptually even. The rendered
- * hex of each derived token is noted for reference.
- */
-private val neutral =
-    object {
-        val bg0 = oklch(0.2061, 0.0086, 240.33) // #14181B — page (canvas anchor)
-        val bg1 = oklch(0.250, 0.009, 240.0) // #1E2226 — card / list surface
-        val bg2 = oklch(0.290, 0.010, 240.0) // #272C30 — elevated sheet / dialog
-        val bg3 = oklch(0.335, 0.011, 240.0) // #32383C — input field / pressed
-        val line = oklch(0.370, 0.012, 240.0) // #3A4146 — visible border (calm)
-        val lineSoft = oklch(0.300, 0.010, 240.0) // #292F32 — hairline divider
-        val textHi = oklch(0.9843, 0.0011, 197.14) // #F9FAFA — primary text (anchor)
-        val textMid = oklch(0.760, 0.006, 240.0) // #AEB2B4 — secondary text
-        val textLo = oklch(0.620, 0.008, 240.0) // #82878B — captions / meta (AA on bg0)
-        val textDim = oklch(0.440, 0.009, 240.0) // #4E5357 — disabled / placeholder
-        val positive = oklch(0.76, 0.15, 158.0) // credits, refunds, money in
-        val warning = oklch(0.78, 0.15, 75.0) // approaching a limit
-        val danger = oklch(0.64, 0.20, 25.0) // destructive actions
-    }
+private fun tone(
+    ink: Long,
+    tile: Long,
+) = Tone(Color(ink), Color(tile))
 
-/**
- * The category-dot palette: a uniform lightness (0.74) and a softer chroma
- * (0.105) than the jewels, on evenly-spaced hues. Uniform L/chroma means no
- * category shouts louder than another (no implied ranking — fits the
- * observational voice), and the softer chroma keeps a dot from ever reading as
- * the user's vivid accent. Used by `TCatDot` and the hand-rolled charts.
+/*
+ * Category tones by index: 0 groceries, 1 eating out, 2 transport, 3 shopping,
+ * 4 bills, 5 health, 6 entertainment, 7 home, 8 other, 9 rent, 10 subscriptions.
+ * Lightness differs as well as hue, and each one always appears with its icon and
+ * name, so no meaning rests on colour alone.
  */
-private val categoryPalette: List<Color> =
-    // 0–9: rose, orange, gold, lime, green, teal, blue, periwinkle, violet, pink.
-    // 10–11: a deeper amber and a lighter lavender (offset lightness keeps them
-    // distinct from the band above) — headroom for added categories.
-    listOf(
-        oklch(0.74, 0.105, 15.0),
-        oklch(0.74, 0.105, 51.0),
-        oklch(0.74, 0.105, 87.0),
-        oklch(0.74, 0.105, 123.0),
-        oklch(0.74, 0.105, 159.0),
-        oklch(0.74, 0.105, 195.0),
-        oklch(0.74, 0.105, 231.0),
-        oklch(0.74, 0.105, 267.0),
-        oklch(0.74, 0.105, 303.0),
-        oklch(0.74, 0.105, 339.0),
-        oklch(0.66, 0.100, 40.0),
-        oklch(0.80, 0.090, 285.0),
-    )
 
-/** Builds the full colour set for a chosen [jewel]. */
-fun tallyColors(jewel: Jewel = Jewel.Default): TallyColors =
+val lightColors =
     TallyColors(
-        bg0 = neutral.bg0,
-        bg1 = neutral.bg1,
-        bg2 = neutral.bg2,
-        bg3 = neutral.bg3,
-        line = neutral.line,
-        lineSoft = neutral.lineSoft,
-        textHi = neutral.textHi,
-        textMid = neutral.textMid,
-        textLo = neutral.textLo,
-        textDim = neutral.textDim,
-        accent = jewel.accent,
-        accentDim = jewel.accentDim,
-        accentWash = jewel.accentWash,
-        onAccent = jewel.onAccent,
-        positive = neutral.positive,
-        warning = neutral.warning,
-        danger = neutral.danger,
-        categories = categoryPalette,
+        isDark = false,
+        ground = Color(0xFFF3F4F1),
+        card = Color(0xFFFFFFFF),
+        ink = Color(0xFF171A18),
+        mid = Color(0xFF5B615D),
+        line = Color(0xFFDDE0DB),
+        brand = Color(0xFF12473A),
+        onBrand = Color(0xFFFFFFFF),
+        tint = Color(0xFFDFEAE4),
+        onTint = Color(0xFF12473A),
+        bad = Color(0xFFB3261E),
+        badTint = Color(0xFFFBE6E4),
+        gauge = Color(0xFF12473A),
+        onGauge = Color(0xFFFFFFFF),
+        categories =
+            listOf(
+                tone(0xFF27714A, 0xFFE4F3EA),
+                tone(0xFFB04B08, 0xFFFDF0E6),
+                tone(0xFF7554C9, 0xFFF3EFFC),
+                tone(0xFF0B7A83, 0xFFE0F2F3),
+                tone(0xFF3E4C63, 0xFFE8EBF1),
+                tone(0xFFC8385A, 0xFFFCE8ED),
+                tone(0xFF8E1F55, 0xFFFAE2EE),
+                tone(0xFF7D5A12, 0xFFF7EEDA),
+                tone(0xFF5B615D, 0xFFE9EBE8),
+                tone(0xFF1F5AA6, 0xFFE3ECF8),
+                tone(0xFF5A6B12, 0xFFF0F4DC),
+            ),
     )
 
-/**
- * Colour access for composables. Default is the emerald build; the real value
- * is provided by `TallyTheme`. `staticCompositionLocalOf` because the palette
- * changes rarely (only when the user switches jewel), so we don't want every
- * colour read to subscribe to recomposition.
- */
-val LocalTallyColors = staticCompositionLocalOf { tallyColors() }
+val darkColors =
+    TallyColors(
+        isDark = true,
+        ground = Color(0xFF121412),
+        card = Color(0xFF1E211F),
+        ink = Color(0xFFF2F4F2),
+        mid = Color(0xFFA9B0AB),
+        line = Color(0xFF363B38),
+        brand = Color(0xFF23705A),
+        onBrand = Color(0xFFFFFFFF),
+        tint = Color(0xFF24443A),
+        onTint = Color(0xFFD5E9DF),
+        bad = Color(0xFFFFB4AB),
+        badTint = Color(0xFF4A2320),
+        gauge = Color(0xFFE7ECE9),
+        onGauge = Color(0xFF1E211F),
+        categories =
+            listOf(
+                tone(0xFF4FB889, 0xFF1F3B2E),
+                tone(0xFFFFB066, 0xFF4A2E17),
+                tone(0xFFD9CBFF, 0xFF372C52),
+                tone(0xFF63C7CF, 0xFF173A3D),
+                tone(0xFFB3C0D6, 0xFF2C3442),
+                tone(0xFFFF8FA6, 0xFF4B222C),
+                tone(0xFFF07FB3, 0xFF4A2137),
+                tone(0xFFE2BE72, 0xFF3F3218),
+                tone(0xFFB4BBB6, 0xFF313633),
+                tone(0xFF7FB2F5, 0xFF22344F),
+                tone(0xFFBCD06C, 0xFF333A18),
+            ),
+    )
+
+val LocalTallyColors = staticCompositionLocalOf { lightColors }

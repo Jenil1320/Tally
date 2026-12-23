@@ -8,7 +8,9 @@ import com.tally.domain.model.Category
 import com.tally.domain.model.NewTransaction
 import com.tally.domain.model.Transaction
 import com.tally.domain.model.TransactionSource
+import com.tally.fakes.FakeCategoryLimitStore
 import com.tally.fakes.FakeCategoryRepository
+import com.tally.fakes.FakeNotificationIngestPreferences
 import com.tally.fakes.FakeTransactionRepository
 import com.tally.util.MainDispatcherExtension
 import kotlinx.coroutines.test.runTest
@@ -58,98 +60,82 @@ class HomeViewModelTest {
         )
     }
 
-    private fun state(vararg transactions: Transaction) =
-        homeState(
-            transactions.sortedByDescending { it.occurredAt },
-            categories,
-            today,
-            utc,
-        )
+    private fun state(
+        vararg transactions: Transaction,
+        limits: Map<String, Pence> = emptyMap(),
+    ) = homeState(
+        transactions.sortedByDescending { it.occurredAt },
+        categories,
+        limits,
+        today,
+        utc,
+    )
 
-    @Test fun `this month sums only the current month and counts today`() {
+    @Test fun `the total sums only the current month, at the full amount paid`() {
         val s =
             state(
                 tx("2026-10-06", 485, "c-trn"),
-                tx("2026-10-06", 200),
-                tx("2026-10-02", 1_000, "c-eat"),
+                tx("2026-10-05", 6_000, "c-eat", myShare = 1_500),
                 tx("2026-09-30", 9_999),
             )
-        assertThat(s.monthTotal).isEqualTo(Pence(1_685))
-        assertThat(s.spentToday).isEqualTo(Pence(685))
-        assertThat(s.todayCount).isEqualTo(2)
-        assertThat(s.breakdown.first().name).isEqualTo("Eating out")
+        assertThat(s.monthTotal).isEqualTo(Pence(6_485))
         assertThat(s.monthName).isEqualTo("October")
-        assertThat(s.dateKicker).isEqualTo("Tuesday · 6 October")
-        assertThat(s.daysLeft).isEqualTo(25)
     }
 
-    @Test fun `change is measured against the same point last month`() {
+    @Test fun `the sentence compares with the same point last month`() {
         val s =
             state(
-                // This month so far.
                 tx("2026-10-03", 1_500),
-                // Inside the same window last month.
-                tx("2026-09-04", 1_000),
+                // Inside the same days last month.
+                tx("2026-09-04", 1_050),
                 // Later in September, so it must not count.
                 tx("2026-09-20", 8_000),
             )
-        assertThat(s.deltaPercent).isEqualTo(50)
-        assertThat(s.lastMonthName).isEqualTo("September")
+        assertThat(s.sentence).isEqualTo("£4.50 more than this time last month")
     }
 
-    @Test fun `no change figure when last month had nothing to compare`() {
-        assertThat(state(tx("2026-10-03", 1_500)).deltaPercent).isNull()
-        assertThat(state(tx("2026-10-03", 1_500)).forecastGap).isNull()
+    @Test fun `on the last day of a longer month the whole of last month counts`() {
+        val s = homeState(listOf(tx("2026-10-31", 1_000), tx("2026-09-30", 3_000)), categories, emptyMap(), LocalDate(2026, 10, 31), utc)
+        assertThat(s.sentence).isEqualTo("£20 less than this time last month")
     }
 
-    @Test fun `forecast gap compares the month-end pace with last month in full`() {
+    @Test fun `no comparison when last month had nothing by now`() {
+        assertThat(state(tx("2026-10-03", 1_500), tx("2026-09-20", 900)).sentence).isNull()
+    }
+
+    @Test fun `latest shows the three newest, and marks one with no category`() {
+        val s = state(tx("2026-10-06", 600), tx("2026-10-05", 500, "c-eat"), tx("2026-10-04", 400), tx("2026-09-03", 300))
+        assertThat(s.latest.map { it.amount.value }).containsExactly(600L, 500L, 400L).inOrder()
+        assertThat(s.latest.map { it.colorIndex }).containsExactly(null, 1, null).inOrder()
+    }
+
+    @Test fun `each limit says what is left or how far over, for this month only`() {
         val s =
             state(
-                // 60.00 over 6 of 31 days gives a pace of 310.00.
-                tx("2026-10-03", 6_000),
-                // Last month in full.
-                tx("2026-09-10", 40_000),
+                tx("2026-10-05", 15_000, "c-eat"),
+                tx("2026-10-04", 5_335, "c-trn"),
+                tx("2026-09-04", 90_000, "c-trn"),
+                limits = mapOf("c-trn" to Pence(15_000), "c-eat" to Pence(12_000)),
             )
-        assertThat(s.forecast).isEqualTo(Pence(6_000L * 31 / 6))
-        assertThat(s.forecastGap).isEqualTo(Pence(6_000L * 31 / 6 - 40_000))
+        assertThat(s.limits.map { it.name to it.note })
+            .containsExactly("Eating out" to "£30 over", "Transport" to "£97 left")
+            .inOrder()
+        assertThat(s.limits.map { it.over }).containsExactly(true, false).inOrder()
     }
 
-    @Test fun `eating out reports the share but the totals stay at the full amount`() {
-        val s =
-            state(
-                tx("2026-10-05", 6_000, "c-eat", myShare = 1_500),
-                tx("2026-10-04", 2_000, "c-trn"),
-            )
-        assertThat(s.monthTotal).isEqualTo(Pence(8_000))
-        assertThat(s.eatingOut!!.paid).isEqualTo(Pence(6_000))
-        assertThat(s.eatingOut!!.mine).isEqualTo(Pence(1_500))
-        assertThat(s.recent.first { it.categoryName == "Eating out" }.share).isEqualTo(Pence(1_500))
-        assertThat(s.recent.first { it.categoryName == "Eating out" }.amount).isEqualTo(Pence(6_000))
+    @Test fun `a limit that is used up exactly is not over, and one penny more is`() {
+        val limits = mapOf("c-eat" to Pence(9_000_000))
+        val exact = state(tx("2026-10-05", 9_000_000, "c-eat"), limits = limits).limits.single()
+        assertThat(exact.over).isFalse()
+        assertThat(exact.note).isEqualTo("£0 left")
+        val past = state(tx("2026-10-05", 9_000_001, "c-eat"), limits = limits).limits.single()
+        assertThat(past.over).isTrue()
+        assertThat(past.note).isEqualTo("£0.01 over")
     }
 
-    @Test fun `recent shows the five newest with a day in the subtitle`() {
-        val s =
-            state(
-                tx("2026-10-06", 600),
-                tx("2026-10-05", 500),
-                tx("2026-10-04", 400),
-                tx("2026-10-03", 300),
-                tx("2026-10-02", 200),
-                tx("2026-10-01", 100),
-                tx("2026-09-30", 50),
-            )
-        assertThat(s.recent).hasSize(5)
-        assertThat(s.recent.map { it.amount.value }).containsExactly(600L, 500L, 400L, 300L, 200L).inOrder()
-        assertThat(s.recent.first().subtitle).isEqualTo("Uncategorised · Today, 12:00")
-        assertThat(s.recent[1].subtitle).isEqualTo("Uncategorised · Yesterday, 12:00")
-        assertThat(s.recent[2].subtitle).isEqualTo("Uncategorised · 4 Oct, 12:00")
-    }
-
-    @Test fun `an empty ledger is flagged so the screen can show its empty state`() {
-        val s = state()
-        assertThat(s.hasAnyTransactions).isFalse()
-        assertThat(s.loaded).isTrue()
-        assertThat(s.monthTotal).isEqualTo(Pence.ZERO)
+    @Test fun `only a ledger with no payment at all is empty`() {
+        assertThat(state().empty).isTrue()
+        assertThat(state(tx("2026-08-01", 100)).empty).isFalse()
     }
 
     @Test fun `the view model follows the ledger and rolls the month on resume`() =
@@ -158,7 +144,14 @@ class HomeViewModelTest {
             val repository = FakeTransactionRepository(clock)
             repository.add(NewTransaction(Pence(500), "Late October", occurredAt = at("2026-10-31", "09:00:00")))
 
-            val viewModel = HomeViewModel(repository, FakeCategoryRepository(categories), clock)
+            val viewModel =
+                HomeViewModel(
+                    repository,
+                    FakeCategoryRepository(categories),
+                    FakeCategoryLimitStore(),
+                    FakeNotificationIngestPreferences(),
+                    clock,
+                )
             viewModel.uiState.test {
                 var current = awaitItem()
                 while (!current.loaded) current = awaitItem()

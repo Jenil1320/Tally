@@ -20,7 +20,7 @@ private val Context.categoryLimitsDataStore by preferencesDataStore(name = "cate
 /**
  * Category limits persisted as a JSON map of categoryId → pence in DataStore (no
  * DB migration needed). Corrupt or older JSON degrades to "no limits set" rather
- * than failing, so a bad write can never block the Insights screen.
+ * than failing, so a bad write can never block the Report screen.
  */
 @Singleton
 class DataStoreCategoryLimitStore

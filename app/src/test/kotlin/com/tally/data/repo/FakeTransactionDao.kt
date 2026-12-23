@@ -90,4 +90,8 @@ class FakeTransactionDao : TransactionDao {
     ) {
         rows.value = rows.value.map { if (it.id == id) it.copy(deletedAt = deletedAt) else it }
     }
+
+    override suspend fun restore(id: String) {
+        rows.value = rows.value.map { if (it.id == id) it.copy(deletedAt = null) else it }
+    }
 }

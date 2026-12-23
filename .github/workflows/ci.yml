@@ -94,8 +94,6 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v3
-      - name: Fetch Geist fonts
-        run: bash scripts/fetch-geist-fonts.sh
       - name: assembleDebug
         run: ./gradlew :app:assembleDebug
       - name: Upload debug APK
