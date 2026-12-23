@@ -14,6 +14,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
+import com.android.resources.Density
+import com.android.resources.ScreenOrientation
 import com.tally.core.money.Pence
 import com.tally.domain.insight.Period
 import com.tally.domain.insight.PeriodUnit
@@ -38,6 +40,9 @@ import com.tally.ui.screens.accounts.AutoDebitContent
 import com.tally.ui.screens.accounts.AutoDebitUiState
 import com.tally.ui.screens.accounts.DayGrid
 import com.tally.ui.screens.accounts.accountsState
+import com.tally.ui.screens.add.AddUiState
+import com.tally.ui.screens.add.PaymentActions
+import com.tally.ui.screens.add.PaymentContent
 import com.tally.ui.screens.home.HomeActions
 import com.tally.ui.screens.home.HomeContent
 import com.tally.ui.screens.home.homeState
@@ -111,6 +116,16 @@ class ScreensScreenshotTest {
         paparazzi.snapshot(name = "light") { Frame(selected, dark = false, content = content) }
         paparazzi.snapshot(name = "dark") { Frame(selected, dark = true, content = content) }
     }
+
+    /** The size and text of the owner's phone. */
+    private fun onItsSide() =
+        paparazzi.unsafeUpdateConfig(
+            DeviceConfig.PIXEL_6.copy(
+                orientation = ScreenOrientation.LANDSCAPE,
+                density = Density.create(356),
+                fontScale = 1.15f,
+            ),
+        )
 
     private fun largestText() = paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(fontScale = 2f))
 
@@ -186,6 +201,23 @@ class ScreensScreenshotTest {
         inBothThemes(selected = null) {
             AutoDebitContent(AutoDebitUiState(accounts = sampleBanks, categories = sampleCategories), AutoDebitActions())
         }
+
+    /** The keypad must leave the amount and the name in view. */
+    @Test
+    fun autoDebitOnItsSide() {
+        onItsSide()
+        paparazzi.snapshot {
+            Frame(selected = null) {
+                AutoDebitContent(AutoDebitUiState(accounts = sampleBanks, categories = sampleCategories), AutoDebitActions())
+            }
+        }
+    }
+
+    @Test
+    fun paymentOnItsSide() {
+        onItsSide()
+        paparazzi.snapshot { Frame(selected = null) { PaymentContent(AddUiState(categories = sampleCategories), PaymentActions()) } }
+    }
 
     @Test
     fun autoDebitSaved() = inBothThemes(selected = null) { AutoDebitContent(formOf(sampleAutoDebits.first()), AutoDebitActions()) }

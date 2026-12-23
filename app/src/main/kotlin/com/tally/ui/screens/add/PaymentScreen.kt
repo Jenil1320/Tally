@@ -1,19 +1,13 @@
 package com.tally.ui.screens.add
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,14 +17,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -44,14 +36,12 @@ import com.tally.ui.components.TCategoryTile
 import com.tally.ui.components.TChoiceBar
 import com.tally.ui.components.TDetailLine
 import com.tally.ui.components.TFitText
+import com.tally.ui.components.TFormScreen
 import com.tally.ui.components.TGroupTitle
-import com.tally.ui.components.TIconButton
-import com.tally.ui.components.TIcons
 import com.tally.ui.components.TKeypad
 import com.tally.ui.components.TNum
 import com.tally.ui.components.TNumSize
 import com.tally.ui.components.TPick
-import com.tally.ui.components.TScreenTitle
 import com.tally.ui.components.TSheet
 import com.tally.ui.components.TText
 import com.tally.ui.components.TTextField
@@ -148,7 +138,6 @@ internal fun PaymentContent(
     loading: Boolean = false,
     keypadOpen: Boolean = !state.isEditing,
 ) {
-    val spacing = TallyTheme.spacing
     var keypad by remember(state.isEditing) { mutableStateOf(keypadOpen) }
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
     val focus = LocalFocusManager.current
@@ -166,43 +155,32 @@ internal fun PaymentContent(
         picker = what
     }
     BackHandler(enabled = keypad && state.isEditing) { keypad = false }
-    Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .background(TallyTheme.colors.ground)
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(spacing.screen),
-        verticalArrangement = Arrangement.spacedBy(spacing.block),
+    TFormScreen(
+        title = if (state.isEditing || loading) "Payment" else "Add a payment",
+        onClose = actions.onClose,
+        modifier = modifier,
+        loading = loading,
+        keypad =
+            if (keypad) {
+                { TKeypad(onDigit = actions.onDigit, onDoubleZero = actions.onDoubleZero, onBackspace = actions.onBackspace) }
+            } else {
+                null
+            },
+        onSave = actions.onSave.takeIf { !state.isEditing || state.hasChanges },
+        canSave = state.canSave,
     ) {
-        TScreenTitle(title = if (state.isEditing || loading) "Payment" else "Add a payment") {
-            TIconButton(icon = TIcons.Close, contentDescription = "Close", onClick = actions.onClose)
+        AmountCard(state = state, onType = { type(AmountField.Total) }, onMerchantChange = actions.onMerchantChange, hideKeypadOnFocus)
+        Details(state = state, onOpen = ::open, onMerchantChange = actions.onMerchantChange, fieldModifier = hideKeypadOnFocus)
+        if (state.asksForShare) {
+            Share(
+                state = state,
+                onChoice = {
+                    actions.onShareChoice(it)
+                    if (it == ShareChoice.Custom) type(AmountField.Share)
+                },
+            )
         }
-        if (loading) return@Column
-        Column(
-            modifier = Modifier.weight(1f).clip(TallyTheme.shapes.card).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(spacing.block),
-        ) {
-            AmountCard(state = state, onType = { type(AmountField.Total) }, onMerchantChange = actions.onMerchantChange, hideKeypadOnFocus)
-            Details(state = state, onOpen = ::open, onMerchantChange = actions.onMerchantChange, fieldModifier = hideKeypadOnFocus)
-            if (state.asksForShare) {
-                Share(
-                    state = state,
-                    onChoice = {
-                        actions.onShareChoice(it)
-                        if (it == ShareChoice.Custom) type(AmountField.Share)
-                    },
-                )
-            }
-            if (state.isEditing && !state.hasChanges && !keypad) SavedPaymentButtons(actions)
-        }
-        if (keypad) {
-            TKeypad(onDigit = actions.onDigit, onDoubleZero = actions.onDoubleZero, onBackspace = actions.onBackspace)
-        }
-        if (!state.isEditing || state.hasChanges) {
-            TButton(text = "Save", onClick = actions.onSave, enabled = state.canSave, modifier = Modifier.fillMaxWidth())
-        }
+        if (state.isEditing && !state.hasChanges && !keypad) SavedPaymentButtons(actions)
     }
     picker?.let { PaymentPicker(picker = it, state = state, actions = actions, onDismiss = { picker = null }) }
 }

@@ -3,21 +3,15 @@ package com.tally.ui.screens.accounts
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,13 +38,11 @@ import com.tally.ui.components.TButton
 import com.tally.ui.components.TButtonKind
 import com.tally.ui.components.TCard
 import com.tally.ui.components.TDetailLine
-import com.tally.ui.components.TIconButton
-import com.tally.ui.components.TIcons
+import com.tally.ui.components.TFormScreen
 import com.tally.ui.components.TKeypad
 import com.tally.ui.components.TNum
 import com.tally.ui.components.TNumSize
 import com.tally.ui.components.TPick
-import com.tally.ui.components.TScreenTitle
 import com.tally.ui.components.TSheet
 import com.tally.ui.components.TSwitchRow
 import com.tally.ui.components.TText
@@ -148,71 +140,62 @@ internal fun AutoDebitContent(
         picker = what
     }
     BackHandler(enabled = keypad && state.isEditing) { keypad = false }
-    Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .background(TallyTheme.colors.ground)
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(spacing.screen),
-        verticalArrangement = Arrangement.spacedBy(spacing.block),
-    ) {
-        TScreenTitle(title = if (state.isEditing || loading) "Auto debit" else "Add an auto debit") {
-            TIconButton(icon = TIcons.Close, contentDescription = "Close", onClick = actions.onClose)
-        }
-        if (loading) return@Column
-        Column(
-            modifier = Modifier.weight(1f).clip(TallyTheme.shapes.card).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(spacing.block),
-        ) {
-            AmountCard(amount = Pence(state.amountPence)) {
-                focus.clearFocus()
-                keypad = true
-            }
-            TCard {
-                TTypeLine(
-                    label = "Name",
-                    value = state.name,
-                    placeholder = "Such as Rent",
-                    onValueChange = actions.onName,
-                    // The keypad and the on-screen keyboard never show together.
-                    fieldModifier = Modifier.onFocusChanged { if (it.isFocused) keypad = false },
-                )
-                TDetailLine(
-                    label = "Day of the month",
-                    value = state.day?.let(::dayLabel),
-                    prompt = "Choose",
-                    onClick = { open(Picker.Day) },
-                )
-                TDetailLine(label = "Account", value = state.account?.name, prompt = "Choose", onClick = { open(Picker.Account) })
-                if (!state.paysCard) {
-                    TDetailLine(label = "Category", value = state.category?.name, prompt = "Choose", onClick = { open(Picker.Category) })
-                }
-            }
-            TCard {
-                TSwitchRow(title = "Pays a credit card bill", checked = state.paysCard, onCheckedChange = actions.onPaysCard)
-                if (state.paysCard) {
-                    TText(
-                        text = "This is not counted as spending. What you buy with the card is the spending.",
-                        color = TallyTheme.colors.mid,
-                        modifier = Modifier.padding(horizontal = spacing.inner).padding(bottom = 10.dp),
+    TFormScreen(
+        title = if (state.isEditing || loading) "Auto debit" else "Add an auto debit",
+        onClose = actions.onClose,
+        modifier = modifier,
+        loading = loading,
+        keypad =
+            if (keypad) {
+                {
+                    TKeypad(
+                        onDigit = { digit -> actions.onAmount { it * 10 + digit } },
+                        onDoubleZero = { actions.onAmount { it * 100 } },
+                        onBackspace = { actions.onAmount { it / 10 } },
                     )
                 }
-            }
-            if (state.isEditing && !state.hasChanges && !keypad) {
-                TButton(text = "Delete", onClick = actions.onDelete, kind = TButtonKind.Bad, modifier = Modifier.fillMaxWidth())
-            }
+            } else {
+                null
+            },
+        onSave = actions.onSave.takeIf { !state.isEditing || state.hasChanges },
+        canSave = state.canSave,
+    ) {
+        AmountCard(amount = Pence(state.amountPence)) {
+            focus.clearFocus()
+            keypad = true
         }
-        if (keypad) {
-            TKeypad(
-                onDigit = { digit -> actions.onAmount { it * 10 + digit } },
-                onDoubleZero = { actions.onAmount { it * 100 } },
-                onBackspace = { actions.onAmount { it / 10 } },
+        TCard {
+            TTypeLine(
+                label = "Name",
+                value = state.name,
+                placeholder = "Such as Rent",
+                onValueChange = actions.onName,
+                // The keypad and the on-screen keyboard never show together.
+                fieldModifier = Modifier.onFocusChanged { if (it.isFocused) keypad = false },
             )
+            TDetailLine(
+                label = "Day of the month",
+                value = state.day?.let(::dayLabel),
+                prompt = "Choose",
+                onClick = { open(Picker.Day) },
+            )
+            TDetailLine(label = "Account", value = state.account?.name, prompt = "Choose", onClick = { open(Picker.Account) })
+            if (!state.paysCard) {
+                TDetailLine(label = "Category", value = state.category?.name, prompt = "Choose", onClick = { open(Picker.Category) })
+            }
         }
-        if (!state.isEditing || state.hasChanges) {
-            TButton(text = "Save", onClick = actions.onSave, enabled = state.canSave, modifier = Modifier.fillMaxWidth())
+        TCard {
+            TSwitchRow(title = "Pays a credit card bill", checked = state.paysCard, onCheckedChange = actions.onPaysCard)
+            if (state.paysCard) {
+                TText(
+                    text = "This is not counted as spending. What you buy with the card is the spending.",
+                    color = TallyTheme.colors.mid,
+                    modifier = Modifier.padding(horizontal = spacing.inner).padding(bottom = 10.dp),
+                )
+            }
+        }
+        if (state.isEditing && !state.hasChanges && !keypad) {
+            TButton(text = "Delete", onClick = actions.onDelete, kind = TButtonKind.Bad, modifier = Modifier.fillMaxWidth())
         }
     }
     picker?.let { AutoDebitPicker(picker = it, state = state, actions = actions, onDismiss = { picker = null }) }
