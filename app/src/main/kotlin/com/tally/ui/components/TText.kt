@@ -55,20 +55,24 @@ fun TFitText(
     modifier: Modifier = Modifier,
     color: Color = TallyTheme.colors.ink,
 ) {
-    val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier = modifier) {
-        val width = measurer.measure(text, style, softWrap = false, maxLines = 1).size.width
-        val scale = if (width > constraints.maxWidth) constraints.maxWidth.toFloat() / width else 1f
-        // A hair under the exact ratio, so rounding never clips the last digit.
-        // Scaled in pixels, because Android enlarges small and large text by different amounts.
-        val fitted =
-            if (scale < 1f) {
-                with(LocalDensity.current) { style.copy(fontSize = (style.fontSize.toPx() * scale * FIT_MARGIN).toSp()) }
-            } else {
-                style
-            }
-        Text(text = text, style = fitted, color = color, maxLines = 1, softWrap = false)
+        Text(text = text, style = fittedStyle(text, style, constraints.maxWidth), color = color, maxLines = 1, softWrap = false)
     }
+}
+
+/** [style], made smaller when [text] on one line is wider than [maxWidth] pixels. */
+@Composable
+internal fun fittedStyle(
+    text: String,
+    style: TextStyle,
+    maxWidth: Int,
+): TextStyle {
+    val width = rememberTextMeasurer().measure(text, style, softWrap = false, maxLines = 1).size.width
+    if (width <= maxWidth) return style
+    // A hair under the exact ratio, so rounding never clips the last digit.
+    // Scaled in pixels, because Android enlarges small and large text by different amounts.
+    val scale = maxWidth.toFloat() / width * FIT_MARGIN
+    return with(LocalDensity.current) { style.copy(fontSize = (style.fontSize.toPx() * scale).toSp()) }
 }
 
 private const val FIT_MARGIN = 0.98f

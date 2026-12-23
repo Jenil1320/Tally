@@ -32,7 +32,7 @@ The owner used the new design on a phone, kept it, and asked for these changes:
 - **Each chart answers one question:**
   - Columns: when did I spend? A tap shows a day's payments or opens a month.
   - Running total: am I ahead of the period before?
-  - Bars on one line: where did it go? By category, shop or account. This replaces the
+  - Bars on one line: where did it go? By category, shop or method. This replaces the
     ring, because the length of a bar is easier to compare than an angle.
   - Bars left and right of a middle line: what changed?
   - Grid of days and times: when do I use Google Pay? Payments added by hand are not in

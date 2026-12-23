@@ -90,7 +90,7 @@ class DataBackupTest {
 
     @Test fun `accounts and auto debits come back, on the account with the same name`() =
         runTest {
-            val rent = AutoDebitEntity("d1", "Rent", 145_000, 1, "old-lloyds", "old-food", false, 20_000, 3, null)
+            val rent = AutoDebitEntity("d1", "Rent", 145_000, 1, "old-lloyds", "old-food", false, 20_000, 3, null, month = 12)
             val stopped = AutoDebitEntity("d2", "Gym", 3_000, 5, "old-amex", null, false, 20_000, 4, deletedAt = 9)
             val old =
                 Install(
@@ -119,6 +119,7 @@ class DataBackupTest {
 
             listOf(
                 good.replace("\"day\":31", "\"day\":32"),
+                good.replace("\"day\":31", "\"day\":31,\"month\":13"),
                 good.replace("\"startsOn\":20000", "\"startsOn\":99999999999"),
                 good.replace("\"amount\":145000", "\"amount\":0"),
             ).forEach { assertThat(target.backup.import(it)).isEqualTo(ImportResult.InvalidFile) }
@@ -189,7 +190,7 @@ class DataBackupTest {
                 )
 
             invalid.forEach { assertThat(target.backup.import(it)).isEqualTo(ImportResult.InvalidFile) }
-            assertThat(target.backup.import(good.replace("\"version\":2", "\"version\":3"))).isEqualTo(ImportResult.FileTooNew)
+            assertThat(target.backup.import(good.replace("\"version\":3", "\"version\":4"))).isEqualTo(ImportResult.FileTooNew)
 
             assertThat(target.dao.transactions).isEmpty()
             assertThat(target.dao.categories).hasSize(1)

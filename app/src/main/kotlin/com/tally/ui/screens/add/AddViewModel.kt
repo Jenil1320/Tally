@@ -15,6 +15,8 @@ import com.tally.domain.model.NewTransaction
 import com.tally.domain.model.TransactionSource
 import com.tally.domain.repo.CategoryRepository
 import com.tally.domain.repo.TransactionRepository
+import com.tally.ui.model.AmountKey
+import com.tally.ui.model.AmountTyping
 import com.tally.ui.model.dayLabel
 import com.tally.ui.model.timeLabel
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -29,8 +31,6 @@ import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import java.math.BigDecimal
 import javax.inject.Inject
-
-private const val MAX_PENCE = 9_999_999_99L // £9,999,999.99 cap
 
 /** How much of an eating-out bill was the user's own. */
 enum class ShareChoice(val label: String) {
@@ -52,7 +52,7 @@ enum class AmountField { Total, Share }
 /**
  * State for the payment screen.
  *
- * Amount is a running pence accumulator. [occurredAtMillis] is the editable
+ * [typing] is the half of the amount, pounds or pence, that the keypad changes. [occurredAtMillis] is the editable
  * transaction date (defaults to now for a new entry, or the original on edit),
  * shown as [occurredAtLabel]. [canSave] gates Save; [editingId] non-null means
  * edit mode (which adds Delete and "Add again").
@@ -85,6 +85,7 @@ data class AddUiState(
     val shareChoice: ShareChoice = ShareChoice.All,
     val customSharePence: Long? = null,
     val activeField: AmountField = AmountField.Total,
+    val typing: AmountTyping = AmountTyping(),
     val original: Money? = null,
     val gbpRate: BigDecimal? = null,
     val awaitingRate: Boolean = false,
@@ -205,7 +206,7 @@ class AddViewModel
                         selectedCategoryId = transaction.categoryId,
                         categoryManuallySet = true,
                         occurredAtMillis = millis,
-                        // An auto debit has a day only, so it shows no time.
+                        // A recurring payment has a day only, so it shows no time.
                         occurredAtLabel = labelFor(millis, withTime = transaction.source != TransactionSource.AUTO_DEBIT),
                         editingId = editingId,
                         saving = false,
@@ -231,22 +232,19 @@ class AddViewModel
             }
         }
 
-        fun onDigit(digit: Int) = typeInto { (it * 10 + digit).coerceAtMost(MAX_PENCE) }
-
-        fun onDoubleZero() = typeInto { (it * 100).coerceAtMost(MAX_PENCE) }
-
-        fun onBackspace() = typeInto { it / 10 }
-
-        /** Applies [edit] to whichever figure the keypad is typing into: the total or the custom share. */
-        private fun typeInto(edit: (Long) -> Long) {
+        /** Applies one key to the figure the keypad is typing into: the total or the custom share. */
+        fun onAmountKey(key: AmountKey) =
             _uiState.update { state ->
                 if (state.asksForShare && state.activeField == AmountField.Share) {
-                    state.copy(customSharePence = edit(state.customSharePence ?: 0L))
+                    val (share, typing) = state.typing.press(key, state.customSharePence ?: 0L)
+                    // Only a digit makes a share. "." on an empty one leaves it empty.
+                    val typed = share.takeIf { key is AmountKey.Digit || state.customSharePence != null }
+                    state.copy(customSharePence = typed, typing = typing)
                 } else {
-                    state.copy(amountPence = edit(state.amountPence))
+                    val (amount, typing) = state.typing.press(key, state.amountPence)
+                    state.copy(amountPence = amount, typing = typing)
                 }
             }
-        }
 
         /** Picks how the bill was split. Custom hands the keypad to the share figure. */
         fun onShareChoice(choice: ShareChoice) {
@@ -254,6 +252,7 @@ class AddViewModel
                 it.copy(
                     shareChoice = choice,
                     activeField = if (choice == ShareChoice.Custom) AmountField.Share else AmountField.Total,
+                    typing = AmountTyping(),
                 )
             }
         }
@@ -262,9 +261,9 @@ class AddViewModel
         fun onFieldSelected(field: AmountField) {
             _uiState.update {
                 if (field == AmountField.Share && it.asksForShare) {
-                    it.copy(shareChoice = ShareChoice.Custom, activeField = AmountField.Share)
+                    it.copy(shareChoice = ShareChoice.Custom, activeField = AmountField.Share, typing = AmountTyping())
                 } else {
-                    it.copy(activeField = AmountField.Total)
+                    it.copy(activeField = AmountField.Total, typing = AmountTyping())
                 }
             }
         }

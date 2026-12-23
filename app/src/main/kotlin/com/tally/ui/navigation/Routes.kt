@@ -17,7 +17,7 @@ import kotlinx.serialization.Serializable
 /** The tab the user sees as "Activity". */
 @Serializable object Transactions
 
-@Serializable object Accounts
+@Serializable object Recurring
 
 @Serializable object Insights
 
@@ -26,7 +26,7 @@ import kotlinx.serialization.Serializable
 /** One payment. With no [id] it adds a new one. */
 @Serializable data class Payment(val id: String? = null)
 
-/** One auto debit. With no [id] it adds a new one. */
+/** One recurring payment. With no [id] it adds a new one. */
 @Serializable data class AutoDebitForm(val id: String? = null)
 
 /** A bottom-bar tab: its route, label, and icon. */
@@ -40,6 +40,6 @@ val topLevelDestinations: List<TopLevelDestination> =
     listOf(
         TopLevelDestination(Home, "Home", TIcons.Home),
         TopLevelDestination(Transactions, "Activity", TIcons.Activity),
-        TopLevelDestination(Accounts, "Accounts", TIcons.Accounts),
+        TopLevelDestination(Recurring, "Recurring", TIcons.Repeat),
         TopLevelDestination(Insights, "Insights", TIcons.Insights),
     )

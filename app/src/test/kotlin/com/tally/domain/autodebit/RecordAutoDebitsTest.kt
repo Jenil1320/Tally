@@ -7,7 +7,7 @@ import com.tally.domain.model.AutoDebit
 import com.tally.domain.model.NewTransaction
 import com.tally.domain.model.Transaction
 import com.tally.domain.model.TransactionSource
-import com.tally.fakes.FakeAccountRepository
+import com.tally.fakes.FakeAutoDebitRepository
 import com.tally.fakes.FakeTransactionRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -23,7 +23,7 @@ class RecordAutoDebitsTest {
         AutoDebit("rent", "Rent", Pence(145_000), 31, "lloyds", "home", paysCard = false, startsOn = LocalDate(2026, 12, 23))
 
     private class Phone(vararg debits: AutoDebit) {
-        val accounts = FakeAccountRepository(autoDebits = debits.toList())
+        val accounts = FakeAutoDebitRepository(autoDebits = debits.toList())
         val payments = FakeTransactionRepository(FakeClock(0))
 
         suspend fun runOn(
@@ -97,6 +97,14 @@ class RecordAutoDebitsTest {
         assertThat(rent.copy(day = 22).nextDate(LocalDate(2026, 12, 23))).isEqualTo(LocalDate(2027, 1, 22))
         assertThat(rent.nextDate(LocalDate(2028, 2, 1))).isEqualTo(LocalDate(2028, 2, 29))
     }
+
+    @Test fun `a yearly payment is recorded once a year, and 29 February uses the last day`() =
+        runTest {
+            val phone = Phone(rent.copy(month = 12, day = 20), rent.copy(id = "leap", month = 2, day = 29))
+            phone.runOn("2028-12-20T09:00:00Z", london)
+            assertThat(phone.all().map { it.date().toString() })
+                .containsExactly("2027-12-20", "2028-12-20", "2027-02-28", "2028-02-29")
+        }
 
     private suspend fun FakeTransactionRepository.applyCorrection(
         payment: Transaction,

@@ -125,6 +125,30 @@ class TallyDatabaseMigrationTest {
         db.close()
     }
 
+    @Test
+    fun migration4To5KeepsAutoDebitsAsMonthly() {
+        helper.createDatabase(TEST_DB, 4).apply {
+            execSQL(
+                "INSERT INTO auto_debits (id, name, amount, day, paysCard, startsOn, createdAt) " +
+                    "VALUES ('d1', 'Rent', 145000, 1, 0, 20810, 1000)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 5, true, MIGRATION_4_5)
+
+        db.query("SELECT name, amount, day, startsOn, month FROM auto_debits").use { cursor ->
+            assertThat(cursor.count).isEqualTo(1)
+            cursor.moveToFirst()
+            assertThat(cursor.getString(0)).isEqualTo("Rent")
+            assertThat(cursor.getLong(1)).isEqualTo(145_000L)
+            assertThat(cursor.getInt(2)).isEqualTo(1)
+            assertThat(cursor.getLong(3)).isEqualTo(20_810L)
+            assertThat(cursor.isNull(4)).isTrue()
+        }
+        db.close()
+    }
+
     private companion object {
         const val TEST_DB = "tally-migration-test"
     }

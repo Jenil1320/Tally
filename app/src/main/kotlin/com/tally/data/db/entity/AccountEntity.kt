@@ -5,7 +5,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-/** Room row for an account that the user typed in. */
+/** Room row for a bank account or card. The app has no screen for these yet (ADR-0015). */
 @Entity(tableName = "accounts")
 data class AccountEntity(
     @PrimaryKey val id: String,
@@ -14,7 +14,8 @@ data class AccountEntity(
 )
 
 /**
- * Room row for a payment that leaves an account each month. `startsOn` is a day
+ * Room row for a recurring payment. A null `month` means every month; 1 to 12 means
+ * once a year in that month. `startsOn` is a day
  * count from 1970, not a time, so a change of time zone cannot move it.
  * `deletedAt` is the soft-delete tombstone, so an import does not start it again.
  */
@@ -47,4 +48,17 @@ data class AutoDebitEntity(
     val startsOn: Long,
     val createdAt: Long,
     val deletedAt: Long?,
+    val month: Int? = null,
+)
+
+/** The columns that an edit can change. The others, such as `accountId` and `createdAt`, stay as they are. */
+data class AutoDebitChanges(
+    val id: String,
+    val name: String,
+    val amount: Long,
+    val day: Int,
+    val month: Int?,
+    val categoryId: String?,
+    val paysCard: Boolean,
+    val startsOn: Long,
 )

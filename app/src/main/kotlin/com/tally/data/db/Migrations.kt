@@ -60,5 +60,13 @@ val MIGRATION_3_4: Migration =
         }
     }
 
+/** Adds `month` to `auto_debits`, for payments once a year. Existing rows keep null, which means every month. */
+val MIGRATION_4_5: Migration =
+    object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `auto_debits` ADD COLUMN `month` INTEGER")
+        }
+    }
+
 /** Every migration, in order. `TallyDatabase` must never fall back to a destructive reset. */
-val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)

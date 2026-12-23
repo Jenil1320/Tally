@@ -46,7 +46,7 @@ sealed interface SpendFilter {
     /** Everything except rent, bills and subscriptions, which would hide the rest in a chart. */
     data object WithoutBills : SpendFilter
 
-    /** Only what the app recorded from an auto debit. */
+    /** Only what the app recorded from a recurring payment. */
     data object AutoDebits : SpendFilter
 
     /** One category or more. A null id is the payments that have none. */
@@ -63,7 +63,7 @@ private fun SpendFilter.toggled(categoryId: String?): SpendFilter {
 }
 
 /** How the list divides the total. */
-enum class SpendBy(val label: String) { Categories("Categories"), Shops("Shops"), Accounts("Accounts") }
+enum class SpendBy(val label: String) { Categories("Categories"), Shops("Shops"), Method("Method") }
 
 /** What stands for a row in its tile. */
 sealed interface SpendMark {
@@ -233,7 +233,7 @@ internal fun insightsState(
             when (view.by) {
                 SpendBy.Categories -> categoryRows(payments, categories, limits.takeIf { period.unit == PeriodUnit.Month }.orEmpty())
                 SpendBy.Shops -> shopRows(payments, byId)
-                SpendBy.Accounts -> accountRows(payments)
+                SpendBy.Method -> methodRows(payments)
             },
         changes = if ((view.filter as? SpendFilter.Of)?.categoryIds?.size == 1) emptyList() else changes(payments, earlier, categories),
         times = times(payments, timeZone),
@@ -256,7 +256,7 @@ private fun SpendFilter.accepts(
         is SpendFilter.Of -> payment.transaction.categoryId in categoryIds
     }
 
-/** "All", "Without bills" when it differs from it, "Auto debits" when there are any, then each category with a payment. The chosen ones are always there. */
+/** "All", "Without bills" when it differs from it, "Recurring" when there are any, then each category with a payment. The chosen ones are always there. */
 private fun filterOptions(
     payments: List<DatedTransaction>,
     categories: List<Category>,
@@ -279,7 +279,7 @@ private fun filterOptions(
         add(preset(SpendFilter.All, "All"))
         if (hasBills) add(preset(SpendFilter.WithoutBills, "Without bills"))
         if (chosen == SpendFilter.AutoDebits || payments.any { it.transaction.source == TransactionSource.AUTO_DEBIT }) {
-            add(preset(SpendFilter.AutoDebits, "Auto debits"))
+            add(preset(SpendFilter.AutoDebits, "Recurring"))
         }
         categories
             .sortedBy { it.sortOrder }
@@ -464,7 +464,7 @@ private fun shopRows(
         }.sortedByDescending { it.total.value }
 }
 
-private fun accountRows(payments: List<DatedTransaction>): List<SpendRow> {
+private fun methodRows(payments: List<DatedTransaction>): List<SpendRow> {
     val total = payments.total().value
     return sourceSpend(payments).map { spend ->
         val fraction = if (total > 0) spend.total.value.toFloat() / total else 0f

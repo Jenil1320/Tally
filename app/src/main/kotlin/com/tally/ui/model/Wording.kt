@@ -50,5 +50,5 @@ val TransactionSource.label: String
             TransactionSource.MANUAL -> "Added by hand"
             TransactionSource.SMS -> "Bank text message"
             TransactionSource.IMPORT -> "Imported"
-            TransactionSource.AUTO_DEBIT -> "Auto debit"
+            TransactionSource.AUTO_DEBIT -> "Recurring payment"
         }

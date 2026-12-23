@@ -58,7 +58,7 @@ internal fun BackupContent(
     Column(verticalArrangement = Arrangement.spacedBy(spacing.block)) {
         TText(
             text =
-                "Export saves payments, categories, limits, accounts and auto debits to one file. " +
+                "Export saves payments, categories, limits and recurring payments to one file. " +
                     "Import adds them back and never deletes anything. " +
                     "Anyone with the file can read it.",
             color = TallyTheme.colors.mid,

@@ -4,7 +4,7 @@ import com.tally.core.time.Clock
 import com.tally.domain.model.AutoDebit
 import com.tally.domain.model.NewTransaction
 import com.tally.domain.model.TransactionSource
-import com.tally.domain.repo.AccountRepository
+import com.tally.domain.repo.AutoDebitRepository
 import com.tally.domain.repo.TransactionRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalDate
@@ -23,13 +23,13 @@ import javax.inject.Inject
 class RecordAutoDebits
     @Inject
     constructor(
-        private val accountRepository: AccountRepository,
+        private val autoDebitRepository: AutoDebitRepository,
         private val transactionRepository: TransactionRepository,
         private val clock: Clock,
     ) {
         suspend operator fun invoke(timeZone: TimeZone = TimeZone.currentSystemDefault()) {
             val today = clock.now().toLocalDateTime(timeZone).date
-            accountRepository.observeAutoDebits().first().filterNot { it.paysCard }.forEach { debit ->
+            autoDebitRepository.observeAutoDebits().first().filterNot { it.paysCard }.forEach { debit ->
                 debit.datesUpTo(today).forEach { date ->
                     transactionRepository.addOnce(debit.paymentId(date), debit.paymentOn(date, timeZone))
                 }

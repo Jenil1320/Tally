@@ -181,9 +181,9 @@ private fun BackupTransaction.toEntity(
 )
 
 private fun AutoDebitEntity.toBackup() =
-    BackupAutoDebit(id, name, amount, day, accountId, categoryId, paysCard, startsOn, createdAt, deletedAt)
+    BackupAutoDebit(id, name, amount, day, accountId, categoryId, paysCard, startsOn, createdAt, deletedAt, month)
 
 private fun BackupAutoDebit.toEntity(
     categoryId: String?,
     accountId: String?,
-) = AutoDebitEntity(id, name, amount, day, accountId, categoryId, paysCard, startsOn, createdAt, deletedAt)
+) = AutoDebitEntity(id, name, amount, day, accountId, categoryId, paysCard, startsOn, createdAt, deletedAt, month)

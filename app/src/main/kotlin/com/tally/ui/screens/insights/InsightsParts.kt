@@ -300,7 +300,7 @@ internal fun Facts(facts: List<Fact>) {
 
 private const val ROWS_AT_FIRST = 6
 
-/** The total divided by category, shop or account. A tap on a category narrows the whole tab to it. */
+/** The total divided by category, shop or method. A tap on a category narrows the whole tab to it. */
 @Composable
 internal fun WhereItWent(
     state: InsightsUiState,

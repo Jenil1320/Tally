@@ -29,6 +29,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tally.core.money.Pence
 import com.tally.domain.model.Category
+import com.tally.ui.components.TAmountInput
 import com.tally.ui.components.TButton
 import com.tally.ui.components.TButtonKind
 import com.tally.ui.components.TCard
@@ -40,13 +41,14 @@ import com.tally.ui.components.TFormScreen
 import com.tally.ui.components.TGroupTitle
 import com.tally.ui.components.TKeypad
 import com.tally.ui.components.TNum
-import com.tally.ui.components.TNumSize
 import com.tally.ui.components.TPick
 import com.tally.ui.components.TSheet
 import com.tally.ui.components.TText
 import com.tally.ui.components.TTextField
 import com.tally.ui.components.TTileSize
 import com.tally.ui.components.TTypeLine
+import com.tally.ui.model.AmountKey
+import com.tally.ui.model.AmountPart
 import com.tally.ui.model.inWords
 import com.tally.ui.model.label
 import com.tally.ui.theme.TallyTheme
@@ -60,9 +62,7 @@ internal data class PaymentActions(
     val onCategorySelected: (String) -> Unit = {},
     val onShareChoice: (ShareChoice) -> Unit = {},
     val onFieldSelected: (AmountField) -> Unit = {},
-    val onDigit: (Int) -> Unit = {},
-    val onDoubleZero: () -> Unit = {},
-    val onBackspace: () -> Unit = {},
+    val onAmountKey: (AmountKey) -> Unit = {},
     val onDateSelected: (Long) -> Unit = {},
     val onSave: () -> Unit = {},
     val onDuplicate: () -> Unit = {},
@@ -102,9 +102,7 @@ fun PaymentScreen(
                 onCategorySelected = viewModel::onCategorySelected,
                 onShareChoice = viewModel::onShareChoice,
                 onFieldSelected = viewModel::onFieldSelected,
-                onDigit = viewModel::onDigit,
-                onDoubleZero = viewModel::onDoubleZero,
-                onBackspace = viewModel::onBackspace,
+                onAmountKey = viewModel::onAmountKey,
                 onDateSelected = viewModel::onDateSelected,
                 onSave = { viewModel.save(onSaved = onClose) },
                 onDuplicate = { viewModel.duplicate(onDone = onClose) },
@@ -144,9 +142,8 @@ internal fun PaymentContent(
     // The keypad and the on-screen keyboard never show together.
     val hideKeypadOnFocus = Modifier.onFocusChanged { if (it.isFocused) keypad = false }
 
-    fun type(field: AmountField) {
+    fun openKeypad() {
         focus.clearFocus()
-        actions.onFieldSelected(field)
         keypad = true
     }
 
@@ -162,21 +159,30 @@ internal fun PaymentContent(
         loading = loading,
         keypad =
             if (keypad) {
-                { TKeypad(onDigit = actions.onDigit, onDoubleZero = actions.onDoubleZero, onBackspace = actions.onBackspace) }
+                { TKeypad(onKey = actions.onAmountKey) }
             } else {
                 null
             },
         onSave = actions.onSave.takeIf { !state.isEditing || state.hasChanges },
         canSave = state.canSave,
     ) {
-        AmountCard(state = state, onType = { type(AmountField.Total) }, onMerchantChange = actions.onMerchantChange, hideKeypadOnFocus)
+        AmountCard(
+            state = state,
+            typing = state.typing.part.takeIf { keypad },
+            onSelect = {
+                openKeypad()
+                actions.onAmountKey(AmountKey.Select(it))
+            },
+            onMerchantChange = actions.onMerchantChange,
+            fieldModifier = hideKeypadOnFocus,
+        )
         Details(state = state, onOpen = ::open, onMerchantChange = actions.onMerchantChange, fieldModifier = hideKeypadOnFocus)
         if (state.asksForShare) {
             Share(
                 state = state,
                 onChoice = {
                     actions.onShareChoice(it)
-                    if (it == ShareChoice.Custom) type(AmountField.Share)
+                    if (it == ShareChoice.Custom) openKeypad()
                 },
             )
         }
@@ -192,7 +198,8 @@ internal fun PaymentContent(
 @Composable
 private fun AmountCard(
     state: AddUiState,
-    onType: () -> Unit,
+    typing: AmountPart?,
+    onSelect: (AmountPart) -> Unit,
     onMerchantChange: (String) -> Unit,
     fieldModifier: Modifier,
 ) {
@@ -202,17 +209,23 @@ private fun AmountCard(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .clickable(role = Role.Button, onClickLabel = "Change the amount", onClick = onType)
                     .padding(horizontal = TallyTheme.spacing.inner, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(TallyTheme.spacing.gap),
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 when {
-                    typingShare -> TNum(amount = Pence(state.customSharePence ?: 0L), size = TNumSize.Large)
+                    typingShare -> TAmountInput(amount = Pence(state.customSharePence ?: 0L), active = typing, onSelect = onSelect)
                     state.awaitingRate && state.amountPence == 0L ->
-                        TFitText(text = state.original?.format().orEmpty(), style = TallyTheme.typography.amountLarge)
-                    else -> TNum(amount = state.amount, size = TNumSize.Large)
+                        TFitText(
+                            text = state.original?.format().orEmpty(),
+                            style = TallyTheme.typography.amountLarge,
+                            modifier =
+                                Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Type the amount in pounds") {
+                                    onSelect(AmountPart.Pounds)
+                                },
+                        )
+                    else -> TAmountInput(amount = state.amount, active = typing, onSelect = onSelect)
                 }
                 when {
                     typingShare -> TText(text = "Your share of ${state.amount.inWords()}", color = TallyTheme.colors.mid)

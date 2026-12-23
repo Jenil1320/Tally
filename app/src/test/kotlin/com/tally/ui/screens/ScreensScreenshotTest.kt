@@ -19,7 +19,6 @@ import com.android.resources.ScreenOrientation
 import com.tally.core.money.Pence
 import com.tally.domain.insight.Period
 import com.tally.domain.insight.PeriodUnit
-import com.tally.domain.model.Account
 import com.tally.domain.model.AutoDebit
 import com.tally.domain.model.Category
 import com.tally.domain.model.Transaction
@@ -29,17 +28,10 @@ import com.tally.ui.components.TBottomBar
 import com.tally.ui.components.TScreen
 import com.tally.ui.components.TSheetBody
 import com.tally.ui.components.TUndoBar
+import com.tally.ui.model.AmountPart
+import com.tally.ui.model.AmountTyping
 import com.tally.ui.model.toRowUi
 import com.tally.ui.navigation.topLevelDestinations
-import com.tally.ui.screens.accounts.AccountEditor
-import com.tally.ui.screens.accounts.AccountList
-import com.tally.ui.screens.accounts.AccountsActions
-import com.tally.ui.screens.accounts.AccountsContent
-import com.tally.ui.screens.accounts.AutoDebitActions
-import com.tally.ui.screens.accounts.AutoDebitContent
-import com.tally.ui.screens.accounts.AutoDebitUiState
-import com.tally.ui.screens.accounts.DayGrid
-import com.tally.ui.screens.accounts.accountsState
 import com.tally.ui.screens.add.AddUiState
 import com.tally.ui.screens.add.PaymentActions
 import com.tally.ui.screens.add.PaymentContent
@@ -55,6 +47,13 @@ import com.tally.ui.screens.insights.RunningChart
 import com.tally.ui.screens.insights.SpendBy
 import com.tally.ui.screens.insights.SpendFilter
 import com.tally.ui.screens.insights.insightsState
+import com.tally.ui.screens.recurring.AutoDebitActions
+import com.tally.ui.screens.recurring.AutoDebitContent
+import com.tally.ui.screens.recurring.AutoDebitUiState
+import com.tally.ui.screens.recurring.DayGrid
+import com.tally.ui.screens.recurring.RecurringContent
+import com.tally.ui.screens.recurring.YearDate
+import com.tally.ui.screens.recurring.recurringState
 import com.tally.ui.screens.settings.BackupContent
 import com.tally.ui.screens.settings.BackupUiState
 import com.tally.ui.screens.settings.CategoryLimitRow
@@ -174,32 +173,28 @@ class ScreensScreenshotTest {
     }
 
     @Test
-    fun accounts() =
-        inBothThemes(selected = 2) {
-            AccountsContent(sampleAccounts, accessGranted = true, actions = AccountsActions())
-        }
+    fun recurring() = inBothThemes(selected = 2) { RecurringContent(sampleRecurring, onOpen = {}) }
 
     @Test
-    fun accountsFirstUse() =
-        inBothThemes(selected = 2) {
-            val state = sampleAccounts.copy(accounts = emptyList(), autoDebits = emptyList())
-            AccountsContent(state, accessGranted = true, actions = AccountsActions())
-        }
+    fun recurringFirstUse() = inBothThemes(selected = 2) { RecurringContent(sampleRecurring.copy(groups = emptyList()), onOpen = {}) }
 
     @Test
-    fun accountsLargestText() {
+    fun recurringLargestText() {
         largestText()
-        paparazzi.snapshot { Frame(selected = 2) { AccountsContent(sampleAccounts, accessGranted = true, actions = AccountsActions()) } }
+        paparazzi.snapshot { Frame(selected = 2) { RecurringContent(sampleRecurring, onOpen = {}) } }
     }
-
-    @Test
-    fun accountSheet() =
-        inBothThemes(selected = null) { TSheetBody(title = "Account") { AccountEditor(name = "Lloyds", onSave = {}, onDelete = {}) } }
 
     @Test
     fun autoDebitNew() =
         inBothThemes(selected = null) {
-            AutoDebitContent(AutoDebitUiState(accounts = sampleBanks, categories = sampleCategories), AutoDebitActions())
+            AutoDebitContent(AutoDebitUiState(categories = sampleCategories), AutoDebitActions())
+        }
+
+    @Test
+    fun autoDebitPence() =
+        inBothThemes(selected = null) {
+            val typing = AmountTyping(AmountPart.Pence, typed = 1)
+            AutoDebitContent(AutoDebitUiState(amountPence = 1_250, typing = typing, name = "Gym", day = 5), AutoDebitActions())
         }
 
     /** The keypad must leave the amount and the name in view. */
@@ -208,7 +203,7 @@ class ScreensScreenshotTest {
         onItsSide()
         paparazzi.snapshot {
             Frame(selected = null) {
-                AutoDebitContent(AutoDebitUiState(accounts = sampleBanks, categories = sampleCategories), AutoDebitActions())
+                AutoDebitContent(AutoDebitUiState(categories = sampleCategories), AutoDebitActions())
             }
         }
     }
@@ -223,15 +218,22 @@ class ScreensScreenshotTest {
     fun autoDebitSaved() = inBothThemes(selected = null) { AutoDebitContent(formOf(sampleAutoDebits.first()), AutoDebitActions()) }
 
     @Test
+    fun autoDebitYearly() =
+        inBothThemes(selected = null) { AutoDebitContent(formOf(sampleAutoDebits[2]).copy(name = "Google Cloud 1"), AutoDebitActions()) }
+
+    @Test
     fun autoDebitCardBill() = inBothThemes(selected = null) { AutoDebitContent(formOf(sampleAutoDebits.last()), AutoDebitActions()) }
 
     @Test
-    fun autoDebitDay() = inBothThemes(selected = null) { TSheetBody(title = "Day of the month") { DayGrid(selected = 1, onPick = {}) } }
+    fun autoDebitDay() =
+        inBothThemes(selected = null) {
+            TSheetBody(title = "Day of the month") { DayGrid(selected = 1, days = 31, onPick = {}) }
+        }
 
     @Test
-    fun autoDebitAccount() =
+    fun autoDebitDate() =
         inBothThemes(selected = null) {
-            TSheetBody(title = "Account") { AccountList(sampleBanks, selectedId = "llo", onPick = {}, onAdd = {}) }
+            TSheetBody(title = "Date each year") { YearDate(month = 12, day = 20, onMonth = {}, onDay = {}, onDone = {}) }
         }
 
     private fun formOf(debit: AutoDebit) =
@@ -239,19 +241,18 @@ class ScreensScreenshotTest {
             amountPence = debit.amount.value,
             name = debit.name,
             day = debit.day,
-            accountId = debit.accountId,
+            month = debit.month,
+            yearly = debit.month != null,
             categoryId = debit.categoryId,
             paysCard = debit.paysCard,
-            accounts = sampleBanks,
             categories = sampleCategories,
             saved = debit,
         )
 
     @Test
-    fun accountsNotRecording() =
-        paparazzi.snapshot {
-            Frame(selected = 2) { AccountsContent(sampleAccounts, accessGranted = false, actions = AccountsActions()) }
-        }
+    fun homeNotRecording() {
+        paparazzi.snapshot { Frame(selected = 0) { HomeContent(homeOf(), accessGranted = false, actions = HomeActions()) } }
+    }
 
     @Test
     fun insights() = inBothThemes(selected = 3) { InsightsContent(insightsOf(), InsightsActions()) }
@@ -406,25 +407,15 @@ internal val sampleLedger: List<Transaction> =
         add(sample(9, "Sainsbury's Local", 40_000, "gro", month = 9))
     }
 
-private val sampleBanks = listOf(Account("llo", "Lloyds"), Account("mon", "Monzo"))
-
 private val sampleAutoDebits =
     listOf(
-        AutoDebit("d1", "Rent", Pence(145_000), 1, "llo", "rent", paysCard = false, startsOn = sampleToday),
-        AutoDebit("d2", "Netflix", Pence(1_299), 28, "mon", "ent", paysCard = false, startsOn = sampleToday),
-        AutoDebit("d3", "Amex bill", Pence(32_000), 31, "llo", null, paysCard = true, startsOn = sampleToday),
+        AutoDebit("d1", "Rent", Pence(145_000), 1, null, "rent", paysCard = false, startsOn = sampleToday),
+        AutoDebit("d2", "Netflix", Pence(1_299), 28, null, "ent", paysCard = false, startsOn = sampleToday),
+        AutoDebit("d3", "Google Cloud", Pence(9_600), 20, null, "ent", paysCard = false, startsOn = sampleToday, month = 12),
+        AutoDebit("d4", "Amex bill", Pence(32_000), 31, null, null, paysCard = true, startsOn = sampleToday),
     )
 
-private val sampleAccounts =
-    accountsState(
-        sampleLedger,
-        sampleBanks,
-        sampleAutoDebits,
-        sampleCategories,
-        recording = true,
-        today = sampleToday,
-        timeZone = TimeZone.UTC,
-    )
+private val sampleRecurring = recurringState(sampleAutoDebits, sampleCategories, sampleToday)
 
 private val sampleActivity =
     sampleLedger.map { payment -> payment.toRowUi(sampleCategories.find { it.id == payment.categoryId }) }.let { rows ->

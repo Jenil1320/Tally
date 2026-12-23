@@ -1,8 +1,7 @@
-package com.tally.ui.screens.accounts
+package com.tally.ui.screens.recurring
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,40 +31,40 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tally.core.money.Pence
-import com.tally.domain.model.Account
 import com.tally.ui.components.CapFontScale
+import com.tally.ui.components.TAmountInput
 import com.tally.ui.components.TButton
 import com.tally.ui.components.TButtonKind
 import com.tally.ui.components.TCard
+import com.tally.ui.components.TChoiceBar
 import com.tally.ui.components.TDetailLine
 import com.tally.ui.components.TFormScreen
 import com.tally.ui.components.TKeypad
-import com.tally.ui.components.TNum
-import com.tally.ui.components.TNumSize
-import com.tally.ui.components.TPick
 import com.tally.ui.components.TSheet
 import com.tally.ui.components.TSwitchRow
 import com.tally.ui.components.TText
 import com.tally.ui.components.TTypeLine
+import com.tally.ui.model.AmountKey
 import com.tally.ui.screens.add.CategoryList
 import com.tally.ui.screens.add.SaveDialog
 import com.tally.ui.theme.TallyTheme
+import kotlinx.datetime.Month
 
 /** Everything the form can ask of its ViewModel, so [AutoDebitContent] can be drawn without one. */
 internal data class AutoDebitActions(
     val onClose: () -> Unit = {},
-    val onAmount: ((Long) -> Long) -> Unit = {},
+    val onAmountKey: (AmountKey) -> Unit = {},
     val onName: (String) -> Unit = {},
     val onDay: (Int) -> Unit = {},
-    val onAccount: (String) -> Unit = {},
-    val onNewAccount: (String) -> Unit = {},
+    val onMonth: (Int) -> Unit = {},
+    val onYearly: (Boolean) -> Unit = {},
     val onCategory: (String) -> Unit = {},
     val onPaysCard: (Boolean) -> Unit = {},
     val onSave: () -> Unit = {},
     val onDelete: () -> Unit = {},
 )
 
-/** One auto debit, on its own screen. With no [editingId] it adds one. */
+/** One recurring payment, on its own screen. With no [editingId] it adds one. */
 @Composable
 fun AutoDebitScreen(
     editingId: String?,
@@ -89,11 +88,11 @@ fun AutoDebitScreen(
         actions =
             AutoDebitActions(
                 onClose = ::close,
-                onAmount = viewModel::onAmount,
+                onAmountKey = viewModel::onAmountKey,
                 onName = viewModel::onName,
                 onDay = viewModel::onDay,
-                onAccount = viewModel::onAccount,
-                onNewAccount = viewModel::onNewAccount,
+                onMonth = viewModel::onMonth,
+                onYearly = viewModel::onYearly,
                 onCategory = viewModel::onCategory,
                 onPaysCard = viewModel::onPaysCard,
                 onSave = { viewModel.save(onSaved = onClose) },
@@ -112,7 +111,7 @@ fun AutoDebitScreen(
     if (askToDelete) {
         AlertDialog(
             onDismissRequest = { askToDelete = false },
-            title = { Text("Delete this auto debit?") },
+            title = { Text("Delete this recurring payment?") },
             text = { Text("Spendwise stops recording it. The payments it recorded stay. Your bank is not told.") },
             confirmButton = { TextButton(onClick = { viewModel.delete(onDone = onClose) }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { askToDelete = false }) { Text("Keep") } },
@@ -121,7 +120,7 @@ fun AutoDebitScreen(
 }
 
 /** What is open over the form. Only one thing at a time. */
-private enum class Picker { Day, Account, Category }
+private enum class Picker { Day, Date, Category }
 
 @Composable
 internal fun AutoDebitContent(
@@ -141,29 +140,36 @@ internal fun AutoDebitContent(
     }
     BackHandler(enabled = keypad && state.isEditing) { keypad = false }
     TFormScreen(
-        title = if (state.isEditing || loading) "Auto debit" else "Add an auto debit",
+        title = if (state.isEditing || loading) "Recurring payment" else "Add a recurring payment",
         onClose = actions.onClose,
         modifier = modifier,
         loading = loading,
         keypad =
             if (keypad) {
-                {
-                    TKeypad(
-                        onDigit = { digit -> actions.onAmount { it * 10 + digit } },
-                        onDoubleZero = { actions.onAmount { it * 100 } },
-                        onBackspace = { actions.onAmount { it / 10 } },
-                    )
-                }
+                { TKeypad(onKey = actions.onAmountKey) }
             } else {
                 null
             },
         onSave = actions.onSave.takeIf { !state.isEditing || state.hasChanges },
         canSave = state.canSave,
     ) {
-        AmountCard(amount = Pence(state.amountPence)) {
-            focus.clearFocus()
-            keypad = true
+        TCard {
+            TAmountInput(
+                amount = Pence(state.amountPence),
+                active = state.typing.part.takeIf { keypad },
+                onSelect = {
+                    focus.clearFocus()
+                    keypad = true
+                    actions.onAmountKey(AmountKey.Select(it))
+                },
+                modifier = Modifier.padding(horizontal = spacing.inner, vertical = 10.dp),
+            )
         }
+        TChoiceBar(
+            options = listOf("Every month", "Every year"),
+            selectedIndex = if (state.yearly) 1 else 0,
+            onSelect = { actions.onYearly(it == 1) },
+        )
         TCard {
             TTypeLine(
                 label = "Name",
@@ -173,25 +179,31 @@ internal fun AutoDebitContent(
                 // The keypad and the on-screen keyboard never show together.
                 fieldModifier = Modifier.onFocusChanged { if (it.isFocused) keypad = false },
             )
-            TDetailLine(
-                label = "Day of the month",
-                value = state.day?.let(::dayLabel),
-                prompt = "Choose",
-                onClick = { open(Picker.Day) },
-            )
-            TDetailLine(label = "Account", value = state.account?.name, prompt = "Choose", onClick = { open(Picker.Account) })
+            if (state.yearly) {
+                TDetailLine(label = "Date", value = state.dateLabel(), prompt = "Choose", onClick = { open(Picker.Date) })
+            } else {
+                TDetailLine(
+                    label = "Day of the month",
+                    value = state.day?.let(::dayLabel),
+                    prompt = "Choose",
+                    onClick = { open(Picker.Day) },
+                )
+            }
             if (!state.paysCard) {
                 TDetailLine(label = "Category", value = state.category?.name, prompt = "Choose", onClick = { open(Picker.Category) })
             }
         }
-        TCard {
-            TSwitchRow(title = "Pays a credit card bill", checked = state.paysCard, onCheckedChange = actions.onPaysCard)
-            if (state.paysCard) {
-                TText(
-                    text = "This is not counted as spending. What you buy with the card is the spending.",
-                    color = TallyTheme.colors.mid,
-                    modifier = Modifier.padding(horizontal = spacing.inner).padding(bottom = 10.dp),
-                )
+        // Only one that was saved as a card bill still offers this (ADR-0015).
+        if (state.saved?.paysCard == true) {
+            TCard {
+                TSwitchRow(title = "Pays a credit card bill", checked = state.paysCard, onCheckedChange = actions.onPaysCard)
+                if (state.paysCard) {
+                    TText(
+                        text = "This is not counted as spending. What you buy with the card is the spending.",
+                        color = TallyTheme.colors.mid,
+                        modifier = Modifier.padding(horizontal = spacing.inner).padding(bottom = 10.dp),
+                    )
+                }
             }
         }
         if (state.isEditing && !state.hasChanges && !keypad) {
@@ -199,22 +211,6 @@ internal fun AutoDebitContent(
         }
     }
     picker?.let { AutoDebitPicker(picker = it, state = state, actions = actions, onDismiss = { picker = null }) }
-}
-
-@Composable
-private fun AmountCard(
-    amount: Pence,
-    onType: () -> Unit,
-) {
-    TCard {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(role = Role.Button, onClickLabel = "Change the amount", onClick = onType)
-                    .padding(horizontal = TallyTheme.spacing.inner, vertical = 10.dp),
-        ) { TNum(amount = amount, size = TNumSize.Large) }
-    }
 }
 
 @Composable
@@ -227,25 +223,14 @@ private fun AutoDebitPicker(
     when (picker) {
         Picker.Day ->
             TSheet(title = "Day of the month", onDismiss = onDismiss) { close ->
-                DayGrid(selected = state.day) {
+                DayGrid(selected = state.day, days = 31) {
                     actions.onDay(it)
                     close()
                 }
             }
-        Picker.Account ->
-            TSheet(title = "Account", onDismiss = onDismiss) { close ->
-                AccountList(
-                    accounts = state.accounts,
-                    selectedId = state.accountId,
-                    onPick = {
-                        actions.onAccount(it)
-                        close()
-                    },
-                    onAdd = {
-                        actions.onNewAccount(it)
-                        close()
-                    },
-                )
+        Picker.Date ->
+            TSheet(title = "Date each year", onDismiss = onDismiss) { close ->
+                YearDate(month = state.month, day = state.day, onMonth = actions.onMonth, onDay = actions.onDay, onDone = close)
             }
         Picker.Category ->
             TSheet(title = "Category", onDismiss = onDismiss) { close ->
@@ -261,41 +246,52 @@ private fun AutoDebitPicker(
 private const val SHORTEST_MONTH = 28
 private const val DAYS_IN_LINE = 7
 
-/** 1 to 31. Weekdays are left out, because the same day of each month falls on different ones. */
+/** Weekdays are left out, because the same date falls on different ones. */
 @Composable
 internal fun DayGrid(
     selected: Int?,
+    days: Int,
+    onPick: (Int) -> Unit,
+) {
+    TCard { ChoiceGrid(count = days, columns = DAYS_IN_LINE, selected = selected, label = { it.toString() }, onPick = onPick) }
+}
+
+/** The numbers 1 to [count] in equal columns, to choose one. */
+@Composable
+private fun ChoiceGrid(
+    count: Int,
+    columns: Int,
+    selected: Int?,
+    label: (Int) -> String,
     onPick: (Int) -> Unit,
 ) {
     val colors = TallyTheme.colors
-    TCard {
-        Column(modifier = Modifier.padding(horizontal = 8.dp).selectableGroup()) {
-            (1..31).chunked(DAYS_IN_LINE).forEach { line ->
-                Row {
-                    line.forEach { day ->
-                        val chosen = day == selected
-                        Box(
-                            modifier =
-                                Modifier
-                                    .weight(1f)
-                                    .clip(TallyTheme.shapes.choiceOption)
-                                    .background(if (chosen) colors.gauge else colors.card)
-                                    .selectable(selected = chosen, role = Role.RadioButton, onClick = { onPick(day) })
-                                    .heightIn(min = 48.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CapFontScale(max = 1.6f) {
-                                TText(
-                                    text = day.toString(),
-                                    style = TallyTheme.typography.row,
-                                    color = if (chosen) colors.onGauge else colors.ink,
-                                    maxLines = 1,
-                                )
-                            }
+    Column(modifier = Modifier.padding(horizontal = 8.dp).selectableGroup()) {
+        (1..count).chunked(columns).forEach { line ->
+            Row {
+                line.forEach { number ->
+                    val chosen = number == selected
+                    Box(
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .clip(TallyTheme.shapes.choiceOption)
+                                .background(if (chosen) colors.gauge else colors.card)
+                                .selectable(selected = chosen, role = Role.RadioButton, onClick = { onPick(number) })
+                                .heightIn(min = 48.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CapFontScale(max = 1.6f) {
+                            TText(
+                                text = label(number),
+                                style = TallyTheme.typography.row,
+                                color = if (chosen) colors.onGauge else colors.ink,
+                                maxLines = 1,
+                            )
                         }
                     }
-                    if (line.size < DAYS_IN_LINE) Spacer(modifier = Modifier.weight((DAYS_IN_LINE - line.size).toFloat()))
                 }
+                if (line.size < columns) Spacer(modifier = Modifier.weight((columns - line.size).toFloat()))
             }
         }
     }
@@ -304,27 +300,25 @@ internal fun DayGrid(
 /** Says what a shorter month does, but only for a day that some months do not have. */
 private fun dayLabel(day: Int) = if (day > SHORTEST_MONTH) "$day, or the last day" else "$day"
 
-/** The accounts to choose from, and a line to type a new one. */
+/** "20 December", or null until both the month and the day are chosen. */
+private fun AutoDebitUiState.dateLabel(): String? = month?.let { month -> day?.let { "$it ${monthName(month)}" } }
+
+private fun monthName(month: Int): String = Month(month).name.lowercase().replaceFirstChar { it.uppercase() }
+
+private const val MONTHS_IN_LINE = 4
+
+/** The month, then the day in it. */
 @Composable
-internal fun AccountList(
-    accounts: List<Account>,
-    selectedId: String?,
-    onPick: (String) -> Unit,
-    onAdd: (String) -> Unit,
+internal fun YearDate(
+    month: Int?,
+    day: Int?,
+    onMonth: (Int) -> Unit,
+    onDay: (Int) -> Unit,
+    onDone: () -> Unit,
 ) {
-    var typed by rememberSaveable { mutableStateOf("") }
-    if (accounts.isNotEmpty()) {
-        TCard {
-            accounts.forEach { account ->
-                TPick(text = account.name, selected = account.id == selectedId, onClick = { onPick(account.id) })
-            }
-        }
+    TCard {
+        ChoiceGrid(count = 12, columns = MONTHS_IN_LINE, selected = month, label = { monthName(it).take(3) }, onPick = onMonth)
     }
-    TCard { TTypeLine(label = "New account", value = typed, placeholder = "Bank or card", onValueChange = { typed = it }) }
-    TButton(
-        text = "Add account",
-        onClick = { onAdd(typed.trim()) },
-        enabled = typed.isNotBlank(),
-        modifier = Modifier.fillMaxWidth(),
-    )
+    DayGrid(selected = day, days = month?.let(::daysIn) ?: 31, onPick = onDay)
+    TButton(text = "Done", onClick = onDone, enabled = month != null && day != null, modifier = Modifier.fillMaxWidth())
 }

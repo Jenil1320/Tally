@@ -38,12 +38,12 @@ import com.tally.ui.components.TBarItem
 import com.tally.ui.components.TBottomBar
 import com.tally.ui.components.TUndoBar
 import com.tally.ui.model.label
-import com.tally.ui.screens.accounts.AccountsScreen
-import com.tally.ui.screens.accounts.AutoDebitScreen
 import com.tally.ui.screens.add.DeletedPayment
 import com.tally.ui.screens.add.PaymentScreen
 import com.tally.ui.screens.home.HomeScreen
 import com.tally.ui.screens.insights.InsightsScreen
+import com.tally.ui.screens.recurring.AutoDebitScreen
+import com.tally.ui.screens.recurring.RecurringScreen
 import com.tally.ui.screens.settings.SettingsScreen
 import com.tally.ui.screens.transactions.TransactionsScreen
 import com.tally.ui.theme.LocalReduceMotion
@@ -147,7 +147,7 @@ private fun Destinations(
                 onAddClick = { openPayment(null) },
             )
         }
-        composable<Accounts> { AccountsScreen(onOpenAutoDebit = { navController.navigate(AutoDebitForm(it)) { launchSingleTop = true } }) }
+        composable<Recurring> { RecurringScreen(onOpen = { navController.navigate(AutoDebitForm(it)) { launchSingleTop = true } }) }
         composable<Insights> {
             InsightsScreen(onTransactionClick = ::openPayment)
         }

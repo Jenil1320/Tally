@@ -10,6 +10,8 @@ import com.tally.domain.model.TransactionSource
 import com.tally.fakes.FakeCategoryRepository
 import com.tally.fakes.FakeMerchantRuleStore
 import com.tally.fakes.FakeTransactionRepository
+import com.tally.ui.model.AmountKey
+import com.tally.ui.model.AmountPart
 import com.tally.util.MainDispatcherExtension
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -38,22 +40,31 @@ class AddViewModelTest {
 
     private fun viewModel() = AddViewModel(transactions, categories, ruleStore, clock)
 
-    @Test fun `keypad builds pence from the right`() {
+    /** Types [keys] as the user does: digits, "." for the pence, and "<" to delete. */
+    private fun AddViewModel.type(keys: String) =
+        keys.forEach {
+            onAmountKey(
+                when (it) {
+                    '.' -> AmountKey.Point
+                    '<' -> AmountKey.Backspace
+                    else -> AmountKey.Digit(it.digitToInt())
+                },
+            )
+        }
+
+    @Test fun `the keypad types the pounds, then the pence`() {
         val vm = viewModel()
-        vm.onDigit(4)
-        vm.onDigit(8)
-        vm.onDigit(5)
-        assertThat(vm.uiState.value.amountPence).isEqualTo(485)
-        vm.onBackspace()
-        assertThat(vm.uiState.value.amountPence).isEqualTo(48)
-        vm.onDoubleZero()
-        assertThat(vm.uiState.value.amountPence).isEqualTo(4800)
+        vm.type("12.50")
+        assertThat(vm.uiState.value.amountPence).isEqualTo(1_250)
+        vm.onAmountKey(AmountKey.Select(AmountPart.Pounds))
+        vm.type("8")
+        assertThat(vm.uiState.value.amountPence).isEqualTo(850)
     }
 
     @Test fun `canSave requires a positive amount and a merchant`() {
         val vm = viewModel()
         assertThat(vm.uiState.value.canSave).isFalse()
-        vm.onDigit(5)
+        vm.type("5")
         assertThat(vm.uiState.value.canSave).isFalse()
         vm.onMerchantChange("Coffee")
         assertThat(vm.uiState.value.canSave).isTrue()
@@ -75,9 +86,7 @@ class AddViewModelTest {
     @Test fun `save writes the transaction, and learns the rule`() =
         runTest {
             val vm = viewModel()
-            vm.onDigit(4)
-            vm.onDigit(8)
-            vm.onDigit(5)
+            vm.type("4.85")
             vm.onMerchantChange("  Pret  ")
             var saved = false
             vm.save { saved = true }
@@ -97,7 +106,7 @@ class AddViewModelTest {
     @Test fun `save is a no-op when the form is incomplete`() =
         runTest {
             val vm = viewModel()
-            vm.onDigit(5)
+            vm.type("5")
             vm.save { }
             assertThat(transactions.observeAll().first()).isEmpty()
         }
@@ -114,7 +123,9 @@ class AddViewModelTest {
             assertThat(vm.uiState.value.amountPence).isEqualTo(485)
             assertThat(vm.uiState.value.merchant).isEqualTo("Pret")
 
-            vm.onDigit(0) // 485 -> 4850
+            vm.type("48")
+            vm.onAmountKey(AmountKey.Select(AmountPart.Pence))
+            vm.type("5")
             vm.save { }
 
             val all = transactions.observeAll().first()
@@ -139,9 +150,9 @@ class AddViewModelTest {
         runTest {
             val vm = viewModel()
             vm.start(null)
-            vm.onDigit(5)
+            vm.type("5")
             vm.start(null)
-            assertThat(vm.uiState.value.amountPence).isEqualTo(5)
+            assertThat(vm.uiState.value.amountPence).isEqualTo(500)
         }
 
     @Test fun `duplicate creates a second copy`() =
@@ -159,7 +170,7 @@ class AddViewModelTest {
         pence: Int,
         merchant: String = "Dishoom",
     ) {
-        pence.toString().forEach { onDigit(it.digitToInt()) }
+        type("${pence / 100}.${(pence % 100).toString().padStart(2, '0')}")
         onMerchantChange(merchant)
     }
 
@@ -189,13 +200,11 @@ class AddViewModelTest {
         vm.enter(4000)
         vm.onShareChoice(ShareChoice.Custom)
         assertThat(vm.uiState.value.activeField).isEqualTo(AmountField.Share)
-        vm.onDigit(1)
-        vm.onDigit(2)
-        vm.onDigit(5)
-        vm.onDigit(0)
+        vm.type("12.50")
         assertThat(vm.uiState.value.myShare).isEqualTo(Pence(1250))
         assertThat(vm.uiState.value.amountPence).isEqualTo(4000) // the total did not move
-        repeat(3) { vm.onDigit(9) }
+        vm.onAmountKey(AmountKey.Select(AmountPart.Pounds))
+        vm.type("999")
         assertThat(vm.uiState.value.myShare).isEqualTo(Pence(4000)) // capped at what was paid
     }
 
@@ -206,7 +215,9 @@ class AddViewModelTest {
         assertThat(vm.uiState.value.canSave).isTrue()
         vm.onShareChoice(ShareChoice.Custom)
         assertThat(vm.uiState.value.canSave).isFalse()
-        vm.onDigit(0) // an explicit zero share is allowed
+        vm.onAmountKey(AmountKey.Point)
+        assertThat(vm.uiState.value.canSave).isFalse()
+        vm.type("0") // an explicit zero share is allowed
         assertThat(vm.uiState.value.canSave).isTrue()
     }
 
@@ -289,7 +300,7 @@ class AddViewModelTest {
     @Test fun `a selected date is applied on save`() =
         runTest {
             val vm = viewModel()
-            vm.onDigit(5)
+            vm.type("5")
             vm.onMerchantChange("Thing")
             vm.onDateSelected(Instant.parse("2020-01-15T00:00:00Z").toEpochMilliseconds())
             vm.save { }

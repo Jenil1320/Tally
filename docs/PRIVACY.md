@@ -9,7 +9,7 @@ Tally is a single-user app that runs entirely on your phone. The only personal d
 - Transactions you enter manually.
 - Transaction-shaped messages from banks you've explicitly granted SMS access to.
 - Payment notifications (e.g. Google Pay) from apps you've explicitly allowed, when you turn on notification capture. Tally reads the notification text, extracts the amount and merchant on-device, and **stores only the resulting transaction** — the raw notification text is not kept. See "Permissions" below.
-- Account names and auto debits that you type in (name, amount, day). Tally has no link to a bank and never asks for a bank login, a card number or an account number.
+- Recurring payments that you type in (name, amount, date). Tally has no link to a bank and never asks for a bank login, a card number or an account number.
 - A bundled list of merchant→category rules the app learns from your corrections.
 
 That's it. There is no account, no sign-in, no profile, no email collection, no advertising identifier read.
@@ -33,7 +33,7 @@ That's it. There is no account, no sign-in, no profile, no email collection, no 
 ## Backup and transfer
 
 - Auto-backup and device-to-device transfer are **disabled** for all Tally data (see `data_extraction_rules.xml` and `backup_rules.xml`).
-- You can export your payments, accounts, auto debits, categories, limits and learned merchant rules to one JSON (JavaScript Object Notation) file, from Settings. You pick the location in the system file picker. **The file is not encrypted**, so anyone who has it can read it. If you pick a cloud folder, the file goes to that cloud service.
+- You can export your payments, recurring payments, categories, limits and learned merchant rules to one JSON (JavaScript Object Notation) file, from Settings. You pick the location in the system file picker. **The file is not encrypted**, so anyone who has it can read it. If you pick a cloud folder, the file goes to that cloud service.
 - Import adds such a file back. It never changes or deletes what the app already holds. See [ADR-0012](DECISIONS/0012-export-and-import.md).
 - You can wipe everything from Settings → Delete all data (double-confirmed). This clears Room, EncryptedSharedPreferences, and the Keystore DEK; an instrumented test verifies all three are gone.
 

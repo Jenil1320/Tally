@@ -14,7 +14,7 @@ import java.util.Currency
  *
  * @property limits categoryId to the monthly limit in pence.
  * @property merchantRules normalised merchant to categoryId.
- * @property accounts and [autoDebits] are new in version 2.
+ * @property accounts and [autoDebits] are new in version 2; [BackupAutoDebit.month] in version 3.
  */
 @Serializable
 data class BackupFile(
@@ -30,7 +30,7 @@ data class BackupFile(
 ) {
     companion object {
         const val FORMAT = "spendwise-export"
-        const val VERSION = 2
+        const val VERSION = 3
     }
 }
 
@@ -82,6 +82,7 @@ data class BackupAutoDebit(
     val startsOn: Long,
     val createdAt: Long,
     val deletedAt: Long? = null,
+    val month: Int? = null,
 )
 
 /** What reading an export file gave. */
@@ -155,6 +156,7 @@ private fun BackupAutoDebit.isValid(
 ): Boolean =
     id.isNotBlank() &&
         day in 1..31 &&
+        (month == null || month in 1..12) &&
         amount > 0 &&
         startsOn in 0..MAX_DAY &&
         (categoryId == null || categoryId in categoryIds) &&

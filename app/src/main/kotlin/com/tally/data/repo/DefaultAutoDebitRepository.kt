@@ -3,13 +3,12 @@ package com.tally.data.repo
 import com.tally.core.id.UlidGenerator
 import com.tally.core.money.Pence
 import com.tally.core.time.Clock
-import com.tally.data.db.dao.AccountDao
-import com.tally.data.db.entity.AccountEntity
+import com.tally.data.db.dao.AutoDebitDao
+import com.tally.data.db.entity.AutoDebitChanges
 import com.tally.data.db.entity.AutoDebitEntity
 import com.tally.di.IoDispatcher
-import com.tally.domain.model.Account
 import com.tally.domain.model.AutoDebit
-import com.tally.domain.repo.AccountRepository
+import com.tally.domain.repo.AutoDebitRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
@@ -18,34 +17,15 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import javax.inject.Inject
 
-/** Room-backed [AccountRepository]. */
-class DefaultAccountRepository
+/** Room-backed [AutoDebitRepository]. */
+class DefaultAutoDebitRepository
     @Inject
     constructor(
-        private val dao: AccountDao,
+        private val dao: AutoDebitDao,
         private val ulidGenerator: UlidGenerator,
         private val clock: Clock,
         @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
-    ) : AccountRepository {
-        override fun observeAccounts(): Flow<List<Account>> =
-            dao.observeAccounts()
-                .map { rows -> rows.map { Account(it.id, it.name) } }
-                .flowOn(ioDispatcher)
-
-        override suspend fun addAccount(name: String): String =
-            withContext(ioDispatcher) {
-                val id = ulidGenerator.next()
-                dao.insertAccount(AccountEntity(id, name, clock.nowMillis()))
-                id
-            }
-
-        override suspend fun renameAccount(
-            id: String,
-            name: String,
-        ) = withContext(ioDispatcher) { dao.renameAccount(id, name) }
-
-        override suspend fun deleteAccount(id: String) = withContext(ioDispatcher) { dao.deleteAccount(id) }
-
+    ) : AutoDebitRepository {
         override fun observeAutoDebits(): Flow<List<AutoDebit>> =
             dao.observeAutoDebits()
                 .map { rows -> rows.map { it.toDomain() } }
@@ -57,13 +37,16 @@ class DefaultAccountRepository
                     dao.insertAutoDebit(debit.toEntity(id = ulidGenerator.next(), createdAt = clock.nowMillis()))
                 } else {
                     dao.updateAutoDebit(
-                        id = debit.id,
-                        name = debit.name,
-                        amount = debit.amount.value,
-                        day = debit.day,
-                        accountId = debit.accountId,
-                        categoryId = debit.categoryId,
-                        paysCard = debit.paysCard,
+                        AutoDebitChanges(
+                            id = debit.id,
+                            name = debit.name,
+                            amount = debit.amount.value,
+                            day = debit.day,
+                            month = debit.month,
+                            startsOn = debit.startsOn.toEpochDays().toLong(),
+                            categoryId = debit.categoryId,
+                            paysCard = debit.paysCard,
+                        ),
                     )
                 }
             }
@@ -80,6 +63,7 @@ private fun AutoDebitEntity.toDomain() =
         name = name,
         amount = Pence(amount),
         day = day,
+        month = month,
         accountId = accountId,
         categoryId = categoryId,
         paysCard = paysCard,
@@ -94,6 +78,7 @@ private fun AutoDebit.toEntity(
     name = name,
     amount = amount.value,
     day = day,
+    month = month,
     accountId = accountId,
     categoryId = categoryId,
     paysCard = paysCard,

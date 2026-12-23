@@ -130,8 +130,8 @@ class InsightsStateTest {
         val view = InsightsView(october, november10, SpendFilter.AutoDebits)
         val s = insightsState(ledger + gym, categories, emptyMap(), view, TimeZone.UTC)
         assertThat(s.total).isEqualTo(Pence(3_000))
-        assertThat(s.filters.single { it.chosen }.label).isEqualTo("Auto debits")
-        assertThat(insights().filters.map { it.label }).doesNotContain("Auto debits")
+        assertThat(s.filters.single { it.chosen }.label).isEqualTo("Recurring")
+        assertThat(insights().filters.map { it.label }).doesNotContain("Recurring")
     }
 
     @Test fun `without bills also leaves out rent`() {
@@ -156,7 +156,7 @@ class InsightsStateTest {
         val shops = insights(by = SpendBy.Shops, filter = SpendFilter.Of("eat")).rows
         assertThat(shops.single().name).isEqualTo("TESCO")
         assertThat(shops.single().note).isEqualTo("100%, 2 payments")
-        assertThat(insights(by = SpendBy.Accounts).rows.map { it.name to it.total.value })
+        assertThat(insights(by = SpendBy.Method).rows.map { it.name to it.total.value })
             .containsExactly("Added by hand" to 145_000L, "Google Pay" to 13_000L)
             .inOrder()
     }

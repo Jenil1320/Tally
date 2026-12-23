@@ -85,6 +85,7 @@ internal fun HomeContent(
             state.empty -> FirstUse(recording = state.recording && accessGranted, actions = actions)
             else -> {
                 THero(label = "Spent this month", amount = state.monthTotal, sentence = state.sentence)
+                if (!(state.recording && accessGranted)) NotRecording(onStart = actions.onStartRecording)
                 Limits(limits = state.limits, onEdit = actions.onOpenSettings)
                 TGroup(
                     title = "Latest",
@@ -95,6 +96,19 @@ internal fun HomeContent(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun NotRecording(onStart: () -> Unit) {
+    TCard {
+        Column(
+            modifier = Modifier.padding(horizontal = TallyTheme.spacing.inner, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(TallyTheme.spacing.block),
+        ) {
+            TText(text = "Spendwise does not record your Google Pay payments now.")
+            TButton(text = "Turn on recording", onClick = onStart, modifier = Modifier.fillMaxWidth())
         }
     }
 }
