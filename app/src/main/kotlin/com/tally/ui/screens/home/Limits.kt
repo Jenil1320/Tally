@@ -1,6 +1,5 @@
 package com.tally.ui.screens.home
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -58,8 +57,7 @@ internal fun Limits(
         } else {
             limits.chunked(COLUMNS).forEach { line ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
                 ) {
                     line.forEach { LimitColumn(limit = it, modifier = Modifier.weight(1f)) }
                     // Keeps the columns in line when the last row is not full.

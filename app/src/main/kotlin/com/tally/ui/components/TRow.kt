@@ -12,14 +12,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
@@ -30,7 +28,7 @@ private val CHEVRON = 20.dp
 
 /**
  * The one row shape in the app, for use inside a [TCard]: an optional [tile], a
- * [title] with up to two short lines under it, and a [value] on the right. A
+ * [title] with one short line under it, and a [value] on the right. A
  * [value] that has no room beside the title moves below it, so large text never
  * cuts a word.
  *
@@ -45,7 +43,6 @@ fun TRow(
     titleColor: Color = TallyTheme.colors.ink,
     note: String? = null,
     noteColor: Color = TallyTheme.colors.mid,
-    secondNote: String? = null,
     tile: (@Composable () -> Unit)? = null,
     chevron: Boolean? = false,
     onClick: (() -> Unit)? = null,
@@ -75,9 +72,6 @@ fun TRow(
                 Column {
                     TText(text = title, style = titleStyle, color = titleColor, maxLines = 2)
                     if (note != null) TText(text = note, style = TallyTheme.typography.support, color = noteColor)
-                    if (secondNote != null) {
-                        TText(text = secondNote, style = TallyTheme.typography.support, color = TallyTheme.colors.mid)
-                    }
                 }
             },
             second = { if (value != null) Box { value() } },
@@ -93,12 +87,7 @@ fun TRow(
 /** The sign that a row opens something. */
 @Composable
 fun TChevron(modifier: Modifier = Modifier) {
-    Icon(
-        imageVector = TIcons.Forward,
-        contentDescription = null,
-        tint = TallyTheme.colors.mid,
-        modifier = modifier.size(CHEVRON),
-    )
+    TIcon(icon = TIcons.Forward, tint = TallyTheme.colors.mid, size = CHEVRON, modifier = modifier)
 }
 
 /**

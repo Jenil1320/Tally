@@ -3,7 +3,7 @@ package com.tally.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -11,7 +11,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tally.ui.theme.TallyTheme
@@ -36,16 +35,27 @@ private val CATEGORY_ICONS =
         TIcons.Repeat,
     )
 
+/** The sizes of a tile: in a row, beside the main amount, and as the picture of a first step. */
+enum class TTileSize(
+    val box: Dp,
+    val icon: Dp,
+    val corner: Dp,
+) {
+    Row(box = 40.dp, icon = 20.dp, corner = 12.dp),
+    Amount(box = 56.dp, icon = 32.dp, corner = 16.dp),
+    Picture(box = 72.dp, icon = 34.dp, corner = 24.dp),
+}
+
 /** The coloured square with an icon that starts a row. Decorative: the row's text says the same. */
 @Composable
 fun TTile(
     icon: ImageVector,
     tone: Tone,
     modifier: Modifier = Modifier,
-    size: Dp = 40.dp,
+    size: TTileSize = TTileSize.Row,
 ) {
     TileBox(color = tone.tile, size = size, modifier = modifier) {
-        Icon(imageVector = icon, contentDescription = null, tint = tone.ink, modifier = Modifier.size(size / 2))
+        TIcon(icon = icon, tint = tone.ink, size = size.icon)
     }
 }
 
@@ -54,13 +64,13 @@ fun TTile(
 fun TCategoryTile(
     colorIndex: Int?,
     modifier: Modifier = Modifier,
-    size: Dp = 40.dp,
+    size: TTileSize = TTileSize.Row,
 ) {
     if (colorIndex != null) {
         TTile(icon = categoryIcon(colorIndex), tone = TallyTheme.colors.category(colorIndex), modifier = modifier, size = size)
     } else {
         TileBox(color = TallyTheme.colors.line, size = size, modifier = modifier) {
-            CapFontScale(max = 1.3f) { TText(text = "?", style = TallyTheme.typography.row) }
+            CapFontScale(max = 1.3f) { TText(text = "?", style = TallyTheme.typography.group) }
         }
     }
 }
@@ -68,7 +78,7 @@ fun TCategoryTile(
 @Composable
 private fun TileBox(
     color: Color,
-    size: Dp,
+    size: TTileSize,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -76,8 +86,8 @@ private fun TileBox(
         modifier =
             modifier
                 .clearAndSetSemantics {}
-                .size(size)
-                .clip(TallyTheme.shapes.tile)
+                .size(size.box)
+                .clip(RoundedCornerShape(size.corner))
                 .background(color),
         contentAlignment = Alignment.Center,
     ) { content() }

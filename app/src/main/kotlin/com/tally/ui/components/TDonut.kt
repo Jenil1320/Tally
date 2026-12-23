@@ -23,7 +23,7 @@ data class DonutSlice(
     val fraction: Float,
 )
 
-private const val GAP_DEGREES = 2f
+private const val GAP_DEGREES = 2.3f
 
 /** The smallest arc that is still easy to see. */
 private const val MIN_DEGREES = 3f
@@ -46,7 +46,7 @@ fun TDonut(
             val topLeft = Offset(width / 2, width / 2)
             val arc = Size(size.width - width, size.height - width)
             if (slices.isEmpty()) drawArc(track, 0f, 360f, false, topLeft, arc, style = Stroke(width))
-            var start = -90f
+            var start = -90f + if (slices.size > 1) GAP_DEGREES / 2 else 0f
             slices.zip(sweeps).forEach { (slice, sweep) ->
                 drawArc(slice.color, start, sweep, false, topLeft, arc, style = Stroke(width))
                 start += sweep + GAP_DEGREES

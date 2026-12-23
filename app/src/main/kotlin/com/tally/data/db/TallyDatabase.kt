@@ -2,6 +2,7 @@ package com.tally.data.db
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import com.tally.data.db.dao.BackupDao
 import com.tally.data.db.dao.CategoryDao
 import com.tally.data.db.dao.TransactionDao
 import com.tally.data.db.entity.CategoryEntity
@@ -25,6 +26,8 @@ abstract class TallyDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
 
     abstract fun categoryDao(): CategoryDao
+
+    abstract fun backupDao(): BackupDao
 
     companion object {
         const val NAME = "tally.db"

@@ -57,7 +57,7 @@ internal data class SettingsActions(
     val onThemeChange: (ThemeChoice) -> Unit = {},
 )
 
-/** Settings: the two switches, the monthly limits and the theme. Opens from Home and goes back there. */
+/** Settings: the two switches, the monthly limits, the theme, and export or import. Opens from Home and goes back there. */
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
@@ -93,6 +93,7 @@ fun SettingsScreen(
                 onThemeChange = viewModel::setTheme,
             ),
         modifier = modifier,
+        backupSheet = { onDismiss -> BackupSheet(onDismiss = onDismiss) },
     )
 }
 
@@ -102,10 +103,11 @@ internal fun SettingsContent(
     accessGranted: Boolean,
     actions: SettingsActions,
     modifier: Modifier = Modifier,
+    backupSheet: @Composable (onDismiss: () -> Unit) -> Unit = {},
 ) {
-    val colors = TallyTheme.colors
     var limitFor by rememberSaveable { mutableStateOf<String?>(null) }
     var choosingTheme by rememberSaveable { mutableStateOf(false) }
+    var movingData by rememberSaveable { mutableStateOf(false) }
     TScreen(modifier = modifier.navigationBarsPadding()) {
         TScreenTitle(
             title = "Settings",
@@ -138,8 +140,9 @@ internal fun SettingsContent(
         }
         TGroup(title = "App") {
             TRow(title = "Theme", chevron = true, onClick = { choosingTheme = true }, onClickLabel = "Change the theme") {
-                TText(text = state.theme.label, color = colors.mid)
+                SettingValue(text = state.theme.label, set = false)
             }
+            TRow(title = "Export or import data", chevron = true, onClick = { movingData = true })
         }
     }
     state.limitRows.find { it.categoryId == limitFor }?.let { row ->
@@ -150,6 +153,7 @@ internal fun SettingsContent(
             }
         }
     }
+    if (movingData) backupSheet { movingData = false }
     if (choosingTheme) {
         TSheet(title = "Theme", onDismiss = { choosingTheme = false }) { close ->
             ThemeList(selected = state.theme) {
@@ -165,9 +169,8 @@ private fun SettingValue(
     text: String,
     set: Boolean,
 ) {
-    val typography = TallyTheme.typography
     val colors = TallyTheme.colors
-    TText(text = text, style = if (set) typography.row else typography.text, color = if (set) colors.ink else colors.mid)
+    TText(text = text, style = TallyTheme.typography.row, color = if (set) colors.ink else colors.mid)
 }
 
 @Composable
@@ -192,8 +195,8 @@ internal fun ColumnScope.LimitEditor(
     val capped = { value: Long -> value.coerceAtMost(MAX_LIMIT_PENCE) }
     TCard {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = TallyTheme.spacing.inner, vertical = 10.dp)) {
-            TText(text = "Each month", color = TallyTheme.colors.mid)
             TNum(amount = Pence(pence), size = TNumSize.Large)
+            TText(text = "Each month", color = TallyTheme.colors.mid)
         }
     }
     TKeypad(

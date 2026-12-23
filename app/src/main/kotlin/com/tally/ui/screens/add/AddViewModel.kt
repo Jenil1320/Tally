@@ -162,7 +162,7 @@ class AddViewModel
 
         init {
             val now = clock.nowMillis()
-            _uiState.update { it.copy(occurredAtMillis = now, occurredAtLabel = labelFor(now)) }
+            _uiState.update { it.copy(occurredAtMillis = now, occurredAtLabel = labelFor(now, withTime = false)) }
             viewModelScope.launch {
                 categoryRepository.observeAll().collect { categories ->
                     _uiState.update { state ->
@@ -205,7 +205,7 @@ class AddViewModel
                         selectedCategoryId = transaction.categoryId,
                         categoryManuallySet = true,
                         occurredAtMillis = millis,
-                        occurredAtLabel = labelFor(millis),
+                        occurredAtLabel = labelFor(millis, withTime = true),
                         editingId = editingId,
                         saving = false,
                         source = transaction.source,
@@ -298,7 +298,7 @@ class AddViewModel
             val pickedDate = Instant.fromEpochMilliseconds(utcMidnightMillis).toLocalDateTime(TimeZone.UTC).date
             val currentTime = Instant.fromEpochMilliseconds(_uiState.value.occurredAtMillis).toLocalDateTime(timeZone).time
             val combined = LocalDateTime(pickedDate, currentTime).toInstant(timeZone).toEpochMilliseconds()
-            _uiState.update { it.copy(occurredAtMillis = combined, occurredAtLabel = labelFor(combined)) }
+            _uiState.update { it.copy(occurredAtMillis = combined, occurredAtLabel = labelFor(combined, withTime = it.isEditing)) }
         }
 
         fun save(onSaved: () -> Unit) {
@@ -367,10 +367,14 @@ class AddViewModel
                 else -> ShareChoice.Custom to myShare.value
             }
 
-        /** "Today, 21:08". */
-        private fun labelFor(millis: Long): String {
+        /** "Today" for a new payment, "Today, 21:08" for a saved one. */
+        private fun labelFor(
+            millis: Long,
+            withTime: Boolean,
+        ): String {
             val instant = Instant.fromEpochMilliseconds(millis)
             val today = clock.now().toLocalDateTime(timeZone).date
-            return "${dayLabel(instant.toLocalDateTime(timeZone).date, today)}, ${instant.timeLabel(timeZone)}"
+            val day = dayLabel(instant.toLocalDateTime(timeZone).date, today)
+            return if (withTime) "$day, ${instant.timeLabel(timeZone)}" else day
         }
     }

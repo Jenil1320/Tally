@@ -18,7 +18,7 @@ import com.tally.ui.theme.TallyMotion
 import com.tally.ui.theme.TallyTheme
 
 /** Size variants for [TNum], mapped to the type scale. */
-enum class TNumSize { Large, Title, Row, Support }
+enum class TNumSize { Large, Title, Row }
 
 /**
  * The money atom: the only way to put a GBP amount that stands on its own on
@@ -42,7 +42,6 @@ fun TNum(
         TNumSize.Large -> TFitText(text = text, style = typography.amountLarge, color = color, modifier = modifier)
         TNumSize.Title -> TFitText(text = text, style = typography.title, color = color, modifier = modifier)
         TNumSize.Row -> TText(text = text, style = typography.row, color = color, maxLines = 1, modifier = modifier)
-        TNumSize.Support -> TText(text = text, style = typography.support, color = color, maxLines = 1, modifier = modifier)
     }
 }
 

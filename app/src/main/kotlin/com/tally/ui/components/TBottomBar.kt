@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.tally.ui.theme.TallyMotion
 import com.tally.ui.theme.TallyTheme
@@ -94,12 +92,7 @@ private fun BarItem(
             modifier = Modifier.size(width = 60.dp, height = 32.dp).clip(CircleShape).background(pill),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = item.icon,
-                contentDescription = null,
-                tint = if (selected) colors.onTint else colors.mid,
-                modifier = Modifier.size(22.dp),
-            )
+            TIcon(icon = item.icon, tint = if (selected) colors.onTint else colors.mid, size = 22.dp)
         }
         CapFontScale(max = 1.4f) {
             TText(

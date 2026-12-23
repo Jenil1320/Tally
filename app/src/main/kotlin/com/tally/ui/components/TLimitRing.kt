@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -18,7 +17,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.tally.ui.theme.TallyMotion
 import com.tally.ui.theme.TallyTheme
@@ -52,11 +50,6 @@ fun TLimitRing(
                 drawArc(color, -90f, 360f * shown, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round))
             }
         }
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (over) colors.bad else colors.ink,
-            modifier = Modifier.size(26.dp),
-        )
+        TIcon(icon = icon, tint = if (over) colors.bad else colors.ink, size = 26.dp)
     }
 }

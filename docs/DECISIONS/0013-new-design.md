@@ -42,9 +42,20 @@ next. The owner reviewed the design in Figma and approved it:
   Only other spending is projected. There is no estimate before day 7.
 - **Red means overspend or delete.** Nothing else uses it.
 
-There is no bank data yet, so Accounts shows no balance and says why. It shows what
-was paid by Google Pay and what was added by hand. Report uses the same two groups
-until payments have an account.
+- **No small text above a headline, and no footnotes.** The amount comes first and the
+  words come below it. The rule applies to the design file too. A group title, such as
+  "Limits", is a heading, so it stays above its card. A row has one short line under
+  its title at most.
+- **Export and import** ([0012](0012-export-and-import.md)) open from one row in
+  Settings.
+
+There is no bank data yet, so Accounts shows no balance. It shows what was paid by
+Google Pay and what was added by hand. Report uses the same two groups until payments
+have an account.
+
+A payment in another currency shows its GBP amount in lists. Its own screen shows what
+was charged. Report shows the user's share of eating out only when that category is not
+over its limit, because a row has one line for a note.
 
 ## Consequences
 

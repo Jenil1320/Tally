@@ -103,8 +103,8 @@ private fun Ring(state: ReportUiState) {
                 modifier = Modifier.semantics(mergeDescendants = true) {},
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                TText(text = "Spent", style = TallyTheme.typography.support, color = colors.mid)
                 TNum(amount = state.total, size = TNumSize.Title)
+                TText(text = "Spent", style = TallyTheme.typography.support, color = colors.mid)
             }
         }
         state.sentence?.let { TText(text = it, color = colors.mid, textAlign = TextAlign.Center) }
@@ -118,7 +118,6 @@ private fun ReportLine(row: ReportRow) {
         title = row.name,
         note = row.overNote ?: row.note,
         noteColor = if (over) TallyTheme.colors.bad else TallyTheme.colors.mid,
-        secondNote = row.note.takeIf { over },
         tile = {
             when (val mark = row.mark) {
                 is ReportMark.OfCategory -> TCategoryTile(mark.colorIndex)

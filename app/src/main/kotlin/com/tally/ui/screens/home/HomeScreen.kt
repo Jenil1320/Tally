@@ -27,6 +27,7 @@ import com.tally.ui.components.TScreenTitle
 import com.tally.ui.components.TText
 import com.tally.ui.components.TTextAction
 import com.tally.ui.components.TTile
+import com.tally.ui.components.TTileSize
 import com.tally.ui.components.TTransactionRow
 import com.tally.ui.model.label
 import com.tally.ui.model.monthName
@@ -108,10 +109,10 @@ private fun FirstUse(
     val colors = TallyTheme.colors
     TCard {
         Column(
-            modifier = Modifier.padding(horizontal = TallyTheme.spacing.inner, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(TallyTheme.spacing.block),
+            modifier = Modifier.padding(horizontal = TallyTheme.spacing.inner, vertical = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            TTile(icon = TIcons.Bell, tone = Tone(ink = colors.onTint, tile = colors.tint), size = 72.dp)
+            TTile(icon = TIcons.Bell, tone = Tone(ink = colors.onTint, tile = colors.tint), size = TTileSize.Picture)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TText(
                     text = if (recording) "Ready for your first payment" else "Let Spendwise record your payments",

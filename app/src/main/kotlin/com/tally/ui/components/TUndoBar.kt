@@ -50,7 +50,7 @@ fun TUndoBar(
                     .background(colors.card)
                     .clickable(role = Role.Button, onClick = onUndo)
                     .heightIn(min = 48.dp)
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 20.dp),
             contentAlignment = Alignment.Center,
         ) {
             TText(text = "Undo", style = TallyTheme.typography.row, maxLines = 1)

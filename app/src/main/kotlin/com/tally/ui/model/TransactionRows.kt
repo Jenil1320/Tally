@@ -11,6 +11,5 @@ fun Transaction.toRowUi(category: Category?): TransactionRowUi =
         merchant = merchant,
         amount = amount,
         colorIndex = category?.colorIndex,
-        original = original?.format(),
-        awaitingRate = awaitingRate,
+        unconverted = if (awaitingRate) original?.format() else null,
     )

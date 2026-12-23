@@ -31,6 +31,8 @@ import com.tally.ui.screens.report.ReportBy
 import com.tally.ui.screens.report.ReportContent
 import com.tally.ui.screens.report.ReportView
 import com.tally.ui.screens.report.reportState
+import com.tally.ui.screens.settings.BackupContent
+import com.tally.ui.screens.settings.BackupUiState
 import com.tally.ui.screens.settings.CategoryLimitRow
 import com.tally.ui.screens.settings.LimitEditor
 import com.tally.ui.screens.settings.SettingsActions
@@ -167,6 +169,14 @@ class ScreensScreenshotTest {
         }
 
     @Test
+    fun backupSheet() =
+        inBothThemes(selected = null) {
+            TSheetBody(title = "Export or import data") {
+                BackupContent(state = BackupUiState(message = "Saved 39 payments."), onExport = {}, onImport = {})
+            }
+        }
+
+    @Test
     fun themeSheet() =
         paparazzi.snapshot {
             Frame(selected = null) { TSheetBody(title = "Theme") { ThemeList(selected = ThemeChoice.Phone, onPick = {}) } }
@@ -250,8 +260,8 @@ private val sampleActivity =
                         "Monday 19 October",
                         Pence(412),
                         listOf(
-                            rows[4].copy(original = "EUR 4.80"),
-                            rows[4].copy(id = "w", merchant = "Paul", colorIndex = null, original = "EUR 12.50", awaitingRate = true),
+                            rows[4],
+                            rows[4].copy(id = "w", merchant = "Paul", colorIndex = null, unconverted = "EUR 12.50"),
                         ),
                     ),
                 ),

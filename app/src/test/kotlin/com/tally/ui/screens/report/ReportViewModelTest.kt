@@ -115,8 +115,8 @@ class ReportViewModelTest {
     @Test fun `a very small part of the ring is still wide enough to see`() {
         val sweeps = donutSweeps(listOf(0.999f, 0.001f))
         assertThat(sweeps[1]).isAtLeast(3f)
-        // Two gaps of two degrees complete the circle.
-        assertThat(sweeps.sum()).isWithin(0.01f).of(356f)
+        // Two gaps of 2.3 degrees complete the circle.
+        assertThat(sweeps.sum()).isWithin(0.01f).of(355.4f)
         assertThat(donutSweeps(listOf(1f))).containsExactly(360f)
     }
 

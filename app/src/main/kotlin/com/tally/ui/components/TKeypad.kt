@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,11 +40,7 @@ fun TKeypad(
             Key(onClick = onDoubleZero) { KeyText("00") }
             Key(onClick = { onDigit(0) }) { KeyText("0") }
             Key(onClick = onBackspace) {
-                Icon(
-                    imageVector = TIcons.Backspace,
-                    contentDescription = "Delete the last digit",
-                    tint = TallyTheme.colors.ink,
-                )
+                TIcon(icon = TIcons.Backspace, tint = TallyTheme.colors.ink, size = 24.dp, contentDescription = "Delete the last digit")
             }
         }
     }

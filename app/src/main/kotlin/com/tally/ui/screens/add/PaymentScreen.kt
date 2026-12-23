@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -57,6 +58,7 @@ import com.tally.ui.components.TScreenTitle
 import com.tally.ui.components.TSheet
 import com.tally.ui.components.TText
 import com.tally.ui.components.TTextField
+import com.tally.ui.components.TTileSize
 import com.tally.ui.model.inWords
 import com.tally.ui.model.label
 import com.tally.ui.theme.TallyTheme
@@ -218,8 +220,6 @@ private fun AmountCard(
     onMerchantChange: (String) -> Unit,
     fieldModifier: Modifier,
 ) {
-    val colors = TallyTheme.colors
-    val typography = TallyTheme.typography
     val typingShare = state.asksForShare && state.activeField == AmountField.Share
     TCard {
         Row(
@@ -233,27 +233,36 @@ private fun AmountCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 when {
-                    typingShare -> TText(text = "Your share of ${state.amount.inWords()}", color = colors.mid)
+                    typingShare -> TNum(amount = Pence(state.customSharePence ?: 0L), size = TNumSize.Large)
+                    state.awaitingRate && state.amountPence == 0L ->
+                        TFitText(text = state.original?.format().orEmpty(), style = TallyTheme.typography.amountLarge)
+                    else -> TNum(amount = state.amount, size = TNumSize.Large)
+                }
+                when {
+                    typingShare -> TText(text = "Your share of ${state.amount.inWords()}", color = TallyTheme.colors.mid)
                     state.isEditing ->
                         TTextField(
                             value = state.merchant,
                             onValueChange = onMerchantChange,
                             label = "Shop",
                             placeholder = "Shop or person",
-                            modifier = fieldModifier.fillMaxWidth(),
+                            modifier = Modifier.asTallAsItsText().then(fieldModifier).fillMaxWidth(),
                         )
-                    else -> TText(text = "Amount", color = colors.mid)
                 }
-                when {
-                    typingShare -> TNum(amount = Pence(state.customSharePence ?: 0L), size = TNumSize.Large)
-                    state.awaitingRate && state.amountPence == 0L ->
-                        TFitText(text = state.original?.format().orEmpty(), style = typography.amountLarge)
-                    else -> TNum(amount = state.amount, size = TNumSize.Large)
-                }
-                if (!typingShare) state.originalLabel?.let { TText(text = it, style = typography.support, color = colors.mid) }
             }
-            if (state.isEditing) TCategoryTile(colorIndex = state.category?.colorIndex, size = 56.dp)
+            if (state.isEditing) TCategoryTile(colorIndex = state.category?.colorIndex, size = TTileSize.Amount)
         }
+    }
+}
+
+/** Lays a text field out at the height of its text. Its 44 dp hit area stays, and reaches into the space around it. */
+@Composable
+private fun Modifier.asTallAsItsText(): Modifier {
+    val lineHeight = TallyTheme.typography.row.lineHeight
+    return layout { measurable, constraints ->
+        val field = measurable.measure(constraints)
+        val spare = ((field.height - lineHeight.roundToPx()) / 2).coerceAtLeast(0)
+        layout(field.width, field.height - 2 * spare) { field.place(0, -spare) }
     }
 }
 
@@ -268,6 +277,7 @@ private fun Details(
     TCard {
         if (!state.isEditing) ShopLine(state = state, onMerchantChange = onMerchantChange, fieldModifier = fieldModifier)
         DetailLine(label = "Category", value = state.category?.name, prompt = "Choose", onClick = { onOpen(Picker.Category) })
+        state.originalLabel?.let { DetailLine(label = "Charged", value = it, onClick = null) }
         if (state.isEditing) DetailLine(label = "Paid from", value = state.source.label, onClick = null)
         DetailLine(label = "Date", value = state.occurredAtLabel, onClick = { onOpen(Picker.Date) })
         if (state.isEditing) DetailLine(label = "Note", value = state.note.ifBlank { null }, onClick = { onOpen(Picker.Note) })
@@ -285,7 +295,6 @@ private fun DetailLine(
     val colors = TallyTheme.colors
     TRow(
         title = label,
-        titleStyle = TallyTheme.typography.text,
         titleColor = colors.mid,
         // Null keeps the chevron's space, so every value ends on the same line.
         chevron = if (onClick != null) true else null,
@@ -320,7 +329,7 @@ private fun ShopLine(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(TallyTheme.spacing.gap),
     ) {
-        TText(text = "Shop", color = TallyTheme.colors.mid)
+        TText(text = "Shop", style = TallyTheme.typography.row, color = TallyTheme.colors.mid)
         TTextField(
             value = state.merchant,
             onValueChange = onMerchantChange,
@@ -341,7 +350,7 @@ private fun Share(
 ) {
     Column {
         TGroupTitle(title = "Your share") {
-            TNum(amount = state.myShare ?: state.amount, size = TNumSize.Support, color = TallyTheme.colors.mid)
+            TNum(amount = state.myShare ?: state.amount, color = TallyTheme.colors.mid)
         }
         TChoiceBar(
             options = ShareChoice.entries.map { it.label },

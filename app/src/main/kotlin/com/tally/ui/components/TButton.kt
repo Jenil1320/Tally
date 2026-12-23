@@ -7,16 +7,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.tally.ui.theme.TallyTheme
@@ -72,11 +69,11 @@ fun THeaderButton(
                 .background(colors.brand)
                 .clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
                 .heightIn(min = TallyTheme.spacing.minTouchTarget)
-                .padding(start = 18.dp, end = 20.dp),
+                .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = colors.onBrand, modifier = Modifier.size(20.dp))
+        TIcon(icon = icon, tint = colors.onBrand)
         TText(text = text, style = TallyTheme.typography.row, color = colors.onBrand, maxLines = 1)
     }
 }

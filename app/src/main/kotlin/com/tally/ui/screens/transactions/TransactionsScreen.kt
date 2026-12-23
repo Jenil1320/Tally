@@ -11,10 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,10 +31,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tally.domain.insight.total
 import com.tally.ui.components.TGroup
 import com.tally.ui.components.THeaderButton
+import com.tally.ui.components.TIcon
 import com.tally.ui.components.TIconButton
 import com.tally.ui.components.TIcons
 import com.tally.ui.components.TNum
-import com.tally.ui.components.TNumSize
 import com.tally.ui.components.TScreenTitle
 import com.tally.ui.components.TText
 import com.tally.ui.components.TTextField
@@ -111,7 +109,7 @@ internal fun TransactionsContent(
                 TGroup(
                     title = day.label,
                     modifier = Modifier.animateItem(),
-                    trailing = { TNum(amount = day.total, size = TNumSize.Support, color = TallyTheme.colors.mid) },
+                    trailing = { TNum(amount = day.total, color = TallyTheme.colors.mid) },
                 ) {
                     day.items.forEach { item ->
                         TTransactionRow(item = item, onClick = { actions.onTransactionClick(item.id) })
@@ -154,9 +152,9 @@ private fun SearchField(
                 .heightIn(min = TallyTheme.spacing.controlHeight)
                 .padding(start = TallyTheme.spacing.inner, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(TallyTheme.spacing.gap),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(imageVector = TIcons.Search, contentDescription = null, tint = TallyTheme.colors.mid, modifier = Modifier.size(20.dp))
+        TIcon(icon = TIcons.Search, tint = TallyTheme.colors.mid)
         TTextField(
             value = text,
             onValueChange = ::change,

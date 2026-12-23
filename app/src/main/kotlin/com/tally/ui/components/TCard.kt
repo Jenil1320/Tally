@@ -98,7 +98,7 @@ fun TTextAction(
     }
 }
 
-/** The main figure of a screen: what it is, the amount, and one sentence about it. */
+/** The main figure of a screen: the amount first, then what it is, and one sentence about it. */
 @Composable
 fun THero(
     label: String,
@@ -117,8 +117,8 @@ fun THero(
                 .semantics(mergeDescendants = true) {},
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        TText(text = label, style = TallyTheme.typography.row, color = colors.onBrand)
         TNum(amount = amount, size = TNumSize.Large, color = colors.onBrand, animate = true)
+        TText(text = label, style = TallyTheme.typography.row, color = colors.onBrand)
         if (sentence != null) TText(text = sentence, color = colors.onBrand)
     }
 }

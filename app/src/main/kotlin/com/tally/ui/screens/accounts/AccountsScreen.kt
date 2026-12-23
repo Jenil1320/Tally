@@ -15,7 +15,6 @@ import com.tally.domain.insight.total
 import com.tally.ui.components.TButton
 import com.tally.ui.components.TCard
 import com.tally.ui.components.TGroup
-import com.tally.ui.components.TGroupTitle
 import com.tally.ui.components.TNum
 import com.tally.ui.components.TRow
 import com.tally.ui.components.TScreen
@@ -78,10 +77,6 @@ internal fun AccountsContent(
             Notice(text = "Spendwise does not record your Google Pay payments now.") {
                 TButton(text = "Turn on recording", onClick = onStartRecording, modifier = Modifier.fillMaxWidth())
             }
-        }
-        Column {
-            TGroupTitle(title = "Banks")
-            Notice(text = "Spendwise cannot connect to a bank yet. Your balances will show here when it can.")
         }
     }
 }

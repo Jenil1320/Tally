@@ -40,7 +40,7 @@ class PaymentScreenshotTest {
             merchant = "Sainsbury's Local",
             categories = categories,
             selectedCategoryId = "gro",
-            occurredAtLabel = "Today, 21:08",
+            occurredAtLabel = "Today",
         )
 
     private val savedPayment =
@@ -64,7 +64,7 @@ class PaymentScreenshotTest {
         paparazzi.snapshot { Frame(selected = null) { PaymentContent(state = state, actions = PaymentActions()) } }
 
     @Test
-    fun newEmpty() = inLight(AddUiState(categories = categories, selectedCategoryId = "gro", occurredAtLabel = "Today, 21:08"))
+    fun newEmpty() = inLight(AddUiState(categories = categories, selectedCategoryId = "gro", occurredAtLabel = "Today"))
 
     @Test
     fun newPayment() = inBothThemes { PaymentContent(state = newPayment, actions = PaymentActions()) }

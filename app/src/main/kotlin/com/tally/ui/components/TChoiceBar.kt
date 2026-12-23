@@ -2,6 +2,7 @@ package com.tally.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -36,6 +37,7 @@ fun TChoiceBar(
                 .background(TallyTheme.colors.line)
                 .selectableGroup()
                 .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         options.forEachIndexed { index, option ->
             Option(text = option, selected = index == selectedIndex, onClick = { onSelect(index) })
