@@ -17,6 +17,8 @@ import app.cash.paparazzi.Paparazzi
 import com.tally.core.money.Pence
 import com.tally.domain.insight.Period
 import com.tally.domain.insight.PeriodUnit
+import com.tally.domain.model.Account
+import com.tally.domain.model.AutoDebit
 import com.tally.domain.model.Category
 import com.tally.domain.model.Transaction
 import com.tally.domain.model.TransactionSource
@@ -27,7 +29,14 @@ import com.tally.ui.components.TSheetBody
 import com.tally.ui.components.TUndoBar
 import com.tally.ui.model.toRowUi
 import com.tally.ui.navigation.topLevelDestinations
+import com.tally.ui.screens.accounts.AccountEditor
+import com.tally.ui.screens.accounts.AccountList
+import com.tally.ui.screens.accounts.AccountsActions
 import com.tally.ui.screens.accounts.AccountsContent
+import com.tally.ui.screens.accounts.AutoDebitActions
+import com.tally.ui.screens.accounts.AutoDebitContent
+import com.tally.ui.screens.accounts.AutoDebitUiState
+import com.tally.ui.screens.accounts.DayGrid
 import com.tally.ui.screens.accounts.accountsState
 import com.tally.ui.screens.home.HomeActions
 import com.tally.ui.screens.home.HomeContent
@@ -152,13 +161,64 @@ class ScreensScreenshotTest {
     @Test
     fun accounts() =
         inBothThemes(selected = 2) {
-            AccountsContent(sampleAccounts, accessGranted = true, onStartRecording = {})
+            AccountsContent(sampleAccounts, accessGranted = true, actions = AccountsActions())
         }
+
+    @Test
+    fun accountsFirstUse() =
+        inBothThemes(selected = 2) {
+            val state = sampleAccounts.copy(accounts = emptyList(), autoDebits = emptyList())
+            AccountsContent(state, accessGranted = true, actions = AccountsActions())
+        }
+
+    @Test
+    fun accountsLargestText() {
+        largestText()
+        paparazzi.snapshot { Frame(selected = 2) { AccountsContent(sampleAccounts, accessGranted = true, actions = AccountsActions()) } }
+    }
+
+    @Test
+    fun accountSheet() =
+        inBothThemes(selected = null) { TSheetBody(title = "Account") { AccountEditor(name = "Lloyds", onSave = {}, onDelete = {}) } }
+
+    @Test
+    fun autoDebitNew() =
+        inBothThemes(selected = null) {
+            AutoDebitContent(AutoDebitUiState(accounts = sampleBanks, categories = sampleCategories), AutoDebitActions())
+        }
+
+    @Test
+    fun autoDebitSaved() = inBothThemes(selected = null) { AutoDebitContent(formOf(sampleAutoDebits.first()), AutoDebitActions()) }
+
+    @Test
+    fun autoDebitCardBill() = inBothThemes(selected = null) { AutoDebitContent(formOf(sampleAutoDebits.last()), AutoDebitActions()) }
+
+    @Test
+    fun autoDebitDay() = inBothThemes(selected = null) { TSheetBody(title = "Day of the month") { DayGrid(selected = 1, onPick = {}) } }
+
+    @Test
+    fun autoDebitAccount() =
+        inBothThemes(selected = null) {
+            TSheetBody(title = "Account") { AccountList(sampleBanks, selectedId = "llo", onPick = {}, onAdd = {}) }
+        }
+
+    private fun formOf(debit: AutoDebit) =
+        AutoDebitUiState(
+            amountPence = debit.amount.value,
+            name = debit.name,
+            day = debit.day,
+            accountId = debit.accountId,
+            categoryId = debit.categoryId,
+            paysCard = debit.paysCard,
+            accounts = sampleBanks,
+            categories = sampleCategories,
+            saved = debit,
+        )
 
     @Test
     fun accountsNotRecording() =
         paparazzi.snapshot {
-            Frame(selected = 2) { AccountsContent(sampleAccounts, accessGranted = false, onStartRecording = {}) }
+            Frame(selected = 2) { AccountsContent(sampleAccounts, accessGranted = false, actions = AccountsActions()) }
         }
 
     @Test
@@ -314,7 +374,25 @@ internal val sampleLedger: List<Transaction> =
         add(sample(9, "Sainsbury's Local", 40_000, "gro", month = 9))
     }
 
-private val sampleAccounts = accountsState(sampleLedger, recording = true, today = sampleToday, timeZone = TimeZone.UTC)
+private val sampleBanks = listOf(Account("llo", "Lloyds"), Account("mon", "Monzo"))
+
+private val sampleAutoDebits =
+    listOf(
+        AutoDebit("d1", "Rent", Pence(145_000), 1, "llo", "rent", paysCard = false, startsOn = sampleToday),
+        AutoDebit("d2", "Netflix", Pence(1_299), 28, "mon", "ent", paysCard = false, startsOn = sampleToday),
+        AutoDebit("d3", "Amex bill", Pence(32_000), 31, "llo", null, paysCard = true, startsOn = sampleToday),
+    )
+
+private val sampleAccounts =
+    accountsState(
+        sampleLedger,
+        sampleBanks,
+        sampleAutoDebits,
+        sampleCategories,
+        recording = true,
+        today = sampleToday,
+        timeZone = TimeZone.UTC,
+    )
 
 private val sampleActivity =
     sampleLedger.map { payment -> payment.toRowUi(sampleCategories.find { it.id == payment.categoryId }) }.let { rows ->

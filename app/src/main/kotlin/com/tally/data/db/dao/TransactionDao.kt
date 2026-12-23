@@ -2,6 +2,7 @@ package com.tally.data.db.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.tally.data.db.entity.TransactionEntity
@@ -32,6 +33,10 @@ interface TransactionDao {
 
     @Insert
     suspend fun insert(transaction: TransactionEntity)
+
+    /** Adds a row, or does nothing if its id is there already, tombstoned or not. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfNew(transaction: TransactionEntity)
 
     @Update
     suspend fun update(transaction: TransactionEntity)

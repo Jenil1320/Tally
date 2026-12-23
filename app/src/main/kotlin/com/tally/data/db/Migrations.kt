@@ -30,5 +30,35 @@ val MIGRATION_2_3: Migration =
         }
     }
 
+/**
+ * Schema 3 to 4: adds the `accounts` and `auto_debits` tables, and the nullable
+ * `accountId` column to `transactions`. No row is changed, moved or deleted.
+ * Existing payments have no account, so the new column stays null.
+ */
+val MIGRATION_3_4: Migration =
+    object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `accounts` " +
+                    "(`id` TEXT NOT NULL, `name` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `auto_debits` " +
+                    "(`id` TEXT NOT NULL, `name` TEXT NOT NULL, `amount` INTEGER NOT NULL, `day` INTEGER NOT NULL, " +
+                    "`accountId` TEXT, `categoryId` TEXT, `paysCard` INTEGER NOT NULL, `startsOn` INTEGER NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL, `deletedAt` INTEGER, PRIMARY KEY(`id`), " +
+                    "FOREIGN KEY(`accountId`) REFERENCES `accounts`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , " +
+                    "FOREIGN KEY(`categoryId`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_auto_debits_accountId` ON `auto_debits` (`accountId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_auto_debits_categoryId` ON `auto_debits` (`categoryId`)")
+            db.execSQL(
+                "ALTER TABLE `transactions` ADD COLUMN `accountId` TEXT " +
+                    "REFERENCES `accounts`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_accountId` ON `transactions` (`accountId`)")
+        }
+    }
+
 /** Every migration, in order. `TallyDatabase` must never fall back to a destructive reset. */
-val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)

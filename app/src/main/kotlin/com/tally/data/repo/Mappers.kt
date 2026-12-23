@@ -29,6 +29,7 @@ internal fun TransactionEntity.toDomain(): Transaction =
         myShare = myShare?.let(::Pence),
         original = originalCurrency?.let { currency -> originalAmount?.let { Money(it, currency) } },
         gbpRate = gbpRate?.toBigDecimalOrNull(),
+        accountId = accountId,
     )
 
 internal fun NewTransaction.toEntity(
@@ -49,6 +50,7 @@ internal fun NewTransaction.toEntity(
         myShare = myShare?.value,
         originalAmount = original?.minorUnits,
         originalCurrency = original?.currency,
+        accountId = accountId,
     )
 
 internal fun CategoryEntity.toDomain(): Category =

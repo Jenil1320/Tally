@@ -1,7 +1,9 @@
 package com.tally.di
 
+import com.tally.data.repo.DefaultAccountRepository
 import com.tally.data.repo.DefaultCategoryRepository
 import com.tally.data.repo.DefaultTransactionRepository
+import com.tally.domain.repo.AccountRepository
 import com.tally.domain.repo.CategoryRepository
 import com.tally.domain.repo.TransactionRepository
 import dagger.Binds
@@ -21,4 +23,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun categoryRepository(impl: DefaultCategoryRepository): CategoryRepository
+
+    @Binds
+    @Singleton
+    abstract fun accountRepository(impl: DefaultAccountRepository): AccountRepository
 }

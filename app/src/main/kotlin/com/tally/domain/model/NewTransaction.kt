@@ -14,6 +14,8 @@ import kotlinx.datetime.Instant
  *
  * [original] is what was charged, for a payment in another currency. When it is
  * set and [amount] is zero, the GBP amount is filled in once a rate is known.
+ *
+ * [accountId] is the account that paid, when it is known.
  */
 data class NewTransaction(
     val amount: Pence,
@@ -24,6 +26,7 @@ data class NewTransaction(
     val source: TransactionSource = TransactionSource.MANUAL,
     val myShare: Pence? = null,
     val original: Money? = null,
+    val accountId: String? = null,
 ) {
     init {
         require(myShare == null || (amount.value >= 0 && myShare.value in 0..amount.value)) {

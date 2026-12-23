@@ -29,7 +29,7 @@ Notation) file, saved through the system file picker. An import only adds.
   and categories go in with one database transaction.
 - **The file has a version number.** A file from a later version is refused with a
   message. A change to a field needs a new version, and version 1 must stay
-  readable.
+  readable. Version 2 adds accounts and auto debits ([0015](0015-accounts-and-auto-debits.md)).
 
 ## Consequences
 

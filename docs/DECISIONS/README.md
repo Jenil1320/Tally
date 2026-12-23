@@ -63,3 +63,4 @@ elaborates.
 - [0012: Export and import the data as one JSON file](0012-export-and-import.md)
 - [0013: New design with four tabs and two themes](0013-new-design.md)
 - [0014: Insights dashboard, and corrections to the new design](0014-insights-dashboard.md)
+- [0015: Accounts and auto debits that the user types in](0015-accounts-and-auto-debits.md)

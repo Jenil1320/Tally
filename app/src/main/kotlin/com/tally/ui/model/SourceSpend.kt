@@ -32,6 +32,7 @@ val TransactionSource.icon: ImageVector
             TransactionSource.MANUAL -> TIcons.Pencil
             TransactionSource.SMS -> TIcons.Message
             TransactionSource.IMPORT -> TIcons.Download
+            TransactionSource.AUTO_DEBIT -> TIcons.Repeat
         }
 
 /** Borrows the category tones that differ most from each other. */
@@ -41,4 +42,5 @@ fun TransactionSource.tone(colors: TallyColors): Tone =
         TransactionSource.MANUAL -> colors.category(1)
         TransactionSource.SMS -> colors.category(2)
         TransactionSource.IMPORT -> colors.category(3)
+        TransactionSource.AUTO_DEBIT -> colors.category(5)
     }

@@ -205,7 +205,8 @@ class AddViewModel
                         selectedCategoryId = transaction.categoryId,
                         categoryManuallySet = true,
                         occurredAtMillis = millis,
-                        occurredAtLabel = labelFor(millis, withTime = true),
+                        // An auto debit has a day only, so it shows no time.
+                        occurredAtLabel = labelFor(millis, withTime = transaction.source != TransactionSource.AUTO_DEBIT),
                         editingId = editingId,
                         saving = false,
                         source = transaction.source,
@@ -298,7 +299,12 @@ class AddViewModel
             val pickedDate = Instant.fromEpochMilliseconds(utcMidnightMillis).toLocalDateTime(TimeZone.UTC).date
             val currentTime = Instant.fromEpochMilliseconds(_uiState.value.occurredAtMillis).toLocalDateTime(timeZone).time
             val combined = LocalDateTime(pickedDate, currentTime).toInstant(timeZone).toEpochMilliseconds()
-            _uiState.update { it.copy(occurredAtMillis = combined, occurredAtLabel = labelFor(combined, withTime = it.isEditing)) }
+            _uiState.update {
+                it.copy(
+                    occurredAtMillis = combined,
+                    occurredAtLabel = labelFor(combined, withTime = it.isEditing && it.source != TransactionSource.AUTO_DEBIT),
+                )
+            }
         }
 
         fun save(onSaved: () -> Unit) {

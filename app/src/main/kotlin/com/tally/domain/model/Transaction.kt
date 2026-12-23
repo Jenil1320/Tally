@@ -23,6 +23,7 @@ import java.math.BigDecimal
  *   Null for a GBP payment. [amount] is then its value in pounds.
  * @property gbpRate the rate that turned [original] into [amount]. Null when
  *   there is no rate yet, or when the user typed the GBP amount (see ADR-0011).
+ * @property accountId the account that paid, or null when it is not known.
  */
 data class Transaction(
     val id: String,
@@ -36,6 +37,7 @@ data class Transaction(
     val myShare: Pence? = null,
     val original: Money? = null,
     val gbpRate: BigDecimal? = null,
+    val accountId: String? = null,
 ) {
     /** What this transaction cost the user personally: [myShare], or the whole [amount]. */
     val ownSpend: Pence get() = myShare ?: amount
@@ -64,4 +66,7 @@ enum class TransactionSource {
 
     /** Brought in by the CSV importer (M4). */
     IMPORT,
+
+    /** Recorded by the app on the day of an [AutoDebit] that the user typed in. */
+    AUTO_DEBIT,
 }

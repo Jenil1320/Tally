@@ -14,6 +14,7 @@ import java.util.Currency
  *
  * @property limits categoryId to the monthly limit in pence.
  * @property merchantRules normalised merchant to categoryId.
+ * @property accounts and [autoDebits] are new in version 2.
  */
 @Serializable
 data class BackupFile(
@@ -24,10 +25,12 @@ data class BackupFile(
     val transactions: List<BackupTransaction>,
     val limits: Map<String, Long>,
     val merchantRules: Map<String, String>,
+    val accounts: List<BackupAccount> = emptyList(),
+    val autoDebits: List<BackupAutoDebit> = emptyList(),
 ) {
     companion object {
         const val FORMAT = "spendwise-export"
-        const val VERSION = 1
+        const val VERSION = 2
     }
 }
 
@@ -56,6 +59,29 @@ data class BackupTransaction(
     val originalAmount: Long? = null,
     val originalCurrency: String? = null,
     val gbpRate: String? = null,
+    val accountId: String? = null,
+)
+
+@Serializable
+data class BackupAccount(
+    val id: String,
+    val name: String,
+    val createdAt: Long,
+)
+
+/** One stored auto debit, deleted ones included. `startsOn` is a day count from 1970. */
+@Serializable
+data class BackupAutoDebit(
+    val id: String,
+    val name: String,
+    val amount: Long,
+    val day: Int,
+    val accountId: String? = null,
+    val categoryId: String? = null,
+    val paysCard: Boolean,
+    val startsOn: Long,
+    val createdAt: Long,
+    val deletedAt: Long? = null,
 )
 
 /** What reading an export file gave. */
@@ -102,17 +128,39 @@ internal fun readBackup(text: String): BackupReadResult =
 
 private fun BackupFile.isConsistent(): Boolean {
     val categoryIds = categories.map { it.id }.toSet()
+    val accountIds = accounts.map { it.id }.toSet()
     return categoryIds.size == categories.size &&
+        accountIds.size == accounts.size &&
+        autoDebits.distinctBy { it.id }.size == autoDebits.size &&
+        autoDebits.all { it.isValid(categoryIds, accountIds) } &&
         transactions.distinctBy { it.id }.size == transactions.size &&
-        transactions.all { it.isValid(categoryIds) }
+        transactions.all { it.isValid(categoryIds, accountIds) }
 }
 
-private fun BackupTransaction.isValid(categoryIds: Set<String>): Boolean =
+private fun BackupTransaction.isValid(
+    categoryIds: Set<String>,
+    accountIds: Set<String>,
+): Boolean =
     id.isNotBlank() &&
         (categoryId == null || categoryId in categoryIds) &&
+        (accountId == null || accountId in accountIds) &&
         TransactionSource.entries.any { it.name == source } &&
         (originalAmount == null) == (originalCurrency == null) &&
         (originalCurrency == null || isCurrency(originalCurrency)) &&
         (gbpRate == null || gbpRate.toBigDecimalOrNull() != null)
+
+private fun BackupAutoDebit.isValid(
+    categoryIds: Set<String>,
+    accountIds: Set<String>,
+): Boolean =
+    id.isNotBlank() &&
+        day in 1..31 &&
+        amount > 0 &&
+        startsOn in 0..MAX_DAY &&
+        (categoryId == null || categoryId in categoryIds) &&
+        (accountId == null || accountId in accountIds)
+
+/** The last day of 2199. A damaged date must not reach the calendar arithmetic. */
+private const val MAX_DAY = 84_005L
 
 private fun isCurrency(code: String): Boolean = Currency.getAvailableCurrencies().any { it.currencyCode == code }

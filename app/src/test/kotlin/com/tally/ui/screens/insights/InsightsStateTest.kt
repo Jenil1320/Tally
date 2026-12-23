@@ -125,6 +125,15 @@ class InsightsStateTest {
         assertThat(insights(filter = SpendFilter.WithoutBills).tap("Rent")).isEqualTo(SpendFilter.Of("rent"))
     }
 
+    @Test fun `auto debits are on offer only when there are some`() {
+        val gym = tx("2026-10-05", 3_000, "food", TransactionSource.AUTO_DEBIT)
+        val view = InsightsView(october, november10, SpendFilter.AutoDebits)
+        val s = insightsState(ledger + gym, categories, emptyMap(), view, TimeZone.UTC)
+        assertThat(s.total).isEqualTo(Pence(3_000))
+        assertThat(s.filters.single { it.chosen }.label).isEqualTo("Auto debits")
+        assertThat(insights().filters.map { it.label }).doesNotContain("Auto debits")
+    }
+
     @Test fun `without bills also leaves out rent`() {
         assertThat(insights(filter = SpendFilter.WithoutBills).total).isEqualTo(Pence(13_000))
     }

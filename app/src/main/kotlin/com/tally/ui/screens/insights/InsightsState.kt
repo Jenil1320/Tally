@@ -46,6 +46,9 @@ sealed interface SpendFilter {
     /** Everything except rent, bills and subscriptions, which would hide the rest in a chart. */
     data object WithoutBills : SpendFilter
 
+    /** Only what the app recorded from an auto debit. */
+    data object AutoDebits : SpendFilter
+
     /** One category or more. A null id is the payments that have none. */
     data class Of(val categoryIds: Set<String?>) : SpendFilter {
         constructor(vararg categoryIds: String?) : this(categoryIds.toSet())
@@ -249,10 +252,11 @@ private fun SpendFilter.accepts(
     when (this) {
         SpendFilter.All -> true
         SpendFilter.WithoutBills -> categories[payment.transaction.categoryId]?.isPaidMonthly != true
+        SpendFilter.AutoDebits -> payment.transaction.source == TransactionSource.AUTO_DEBIT
         is SpendFilter.Of -> payment.transaction.categoryId in categoryIds
     }
 
-/** "All", "Without bills" when it differs from it, then each category with a payment. The chosen ones are always there. */
+/** "All", "Without bills" when it differs from it, "Auto debits" when there are any, then each category with a payment. The chosen ones are always there. */
 private fun filterOptions(
     payments: List<DatedTransaction>,
     categories: List<Category>,
@@ -274,6 +278,9 @@ private fun filterOptions(
     return buildList {
         add(preset(SpendFilter.All, "All"))
         if (hasBills) add(preset(SpendFilter.WithoutBills, "Without bills"))
+        if (chosen == SpendFilter.AutoDebits || payments.any { it.transaction.source == TransactionSource.AUTO_DEBIT }) {
+            add(preset(SpendFilter.AutoDebits, "Auto debits"))
+        }
         categories
             .sortedBy { it.sortOrder }
             .filter { it.id in shown }

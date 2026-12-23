@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -33,7 +32,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,8 +41,8 @@ import com.tally.ui.components.TButton
 import com.tally.ui.components.TButtonKind
 import com.tally.ui.components.TCard
 import com.tally.ui.components.TCategoryTile
-import com.tally.ui.components.TChevron
 import com.tally.ui.components.TChoiceBar
+import com.tally.ui.components.TDetailLine
 import com.tally.ui.components.TFitText
 import com.tally.ui.components.TGroupTitle
 import com.tally.ui.components.TIconButton
@@ -53,12 +51,12 @@ import com.tally.ui.components.TKeypad
 import com.tally.ui.components.TNum
 import com.tally.ui.components.TNumSize
 import com.tally.ui.components.TPick
-import com.tally.ui.components.TRow
 import com.tally.ui.components.TScreenTitle
 import com.tally.ui.components.TSheet
 import com.tally.ui.components.TText
 import com.tally.ui.components.TTextField
 import com.tally.ui.components.TTileSize
+import com.tally.ui.components.TTypeLine
 import com.tally.ui.model.inWords
 import com.tally.ui.model.label
 import com.tally.ui.theme.TallyTheme
@@ -275,70 +273,20 @@ private fun Details(
     fieldModifier: Modifier,
 ) {
     TCard {
-        if (!state.isEditing) ShopLine(state = state, onMerchantChange = onMerchantChange, fieldModifier = fieldModifier)
-        DetailLine(label = "Category", value = state.category?.name, prompt = "Choose", onClick = { onOpen(Picker.Category) })
-        state.originalLabel?.let { DetailLine(label = "Charged", value = it, onClick = null) }
-        if (state.isEditing) DetailLine(label = "Paid from", value = state.source.label, onClick = null)
-        DetailLine(label = "Date", value = state.occurredAtLabel, onClick = { onOpen(Picker.Date) })
-        if (state.isEditing) DetailLine(label = "Note", value = state.note.ifBlank { null }, onClick = { onOpen(Picker.Note) })
-    }
-}
-
-/** One fact. With no [value], [prompt] offers to give one. */
-@Composable
-private fun DetailLine(
-    label: String,
-    value: String?,
-    onClick: (() -> Unit)?,
-    prompt: String = "Add",
-) {
-    val colors = TallyTheme.colors
-    TRow(
-        title = label,
-        titleColor = colors.mid,
-        // Null keeps the chevron's space, so every value ends on the same line.
-        chevron = if (onClick != null) true else null,
-        onClick = onClick,
-        onClickLabel = "Change",
-    ) {
-        TText(
-            text = value ?: prompt,
-            style = TallyTheme.typography.row,
-            color = if (value != null) colors.ink else colors.onTint,
-            textAlign = TextAlign.End,
-            maxLines = 2,
-        )
-    }
-}
-
-/** The shop of a new payment. The user types here, so the line is a field. A tap anywhere on it starts typing. */
-@Composable
-private fun ShopLine(
-    state: AddUiState,
-    onMerchantChange: (String) -> Unit,
-    fieldModifier: Modifier,
-) {
-    val focus = remember { FocusRequester() }
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(interactionSource = null, indication = null) { focus.requestFocus() }
-                .heightIn(min = TallyTheme.spacing.rowHeight)
-                .padding(horizontal = TallyTheme.spacing.inner),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(TallyTheme.spacing.gap),
-    ) {
-        TText(text = "Shop", style = TallyTheme.typography.row, color = TallyTheme.colors.mid)
-        TTextField(
-            value = state.merchant,
-            onValueChange = onMerchantChange,
-            label = "Shop",
-            placeholder = "Shop or person",
-            alignEnd = true,
-            modifier = fieldModifier.weight(1f).focusRequester(focus),
-        )
-        TChevron()
+        if (!state.isEditing) {
+            TTypeLine(
+                label = "Shop",
+                value = state.merchant,
+                placeholder = "Shop or person",
+                onValueChange = onMerchantChange,
+                fieldModifier = fieldModifier,
+            )
+        }
+        TDetailLine(label = "Category", value = state.category?.name, prompt = "Choose", onClick = { onOpen(Picker.Category) })
+        state.originalLabel?.let { TDetailLine(label = "Charged", value = it, onClick = null) }
+        if (state.isEditing) TDetailLine(label = "Paid from", value = state.source.label, onClick = null)
+        TDetailLine(label = "Date", value = state.occurredAtLabel, onClick = { onOpen(Picker.Date) })
+        if (state.isEditing) TDetailLine(label = "Note", value = state.note.ifBlank { null }, onClick = { onOpen(Picker.Note) })
     }
 }
 
