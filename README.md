@@ -2,7 +2,7 @@
 
 Single-user, GBP-based, dark-themed Android personal expense tracker. Manual entry + opt-in SMS ingestion + 22:00 daily reminder + deterministic insights. Local-first, biometric-locked, no telemetry, observational voice.
 
-> **Status:** core complete (`v0.5.0`). Manual capture (with editable date, edit/delete/duplicate), deterministic auto-categorisation, an interactive Insights view (filter categories to re-slice donut/trend/rhythm/forecast), and the 22:00 reminder all ship and run on-device. SMS import, CSV import, biometric lock, and export are deferred (see [ADR-0008](docs/DECISIONS/0008-ship-core-defer-rest.md)). See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the shape and [`docs/DECISIONS/`](docs/DECISIONS/) for ADRs.
+> **Status:** core complete (`v0.5.0`). Manual capture (with editable date, edit/delete/duplicate), deterministic auto-categorisation, an interactive Insights view (filter categories to re-slice donut/trend/rhythm/forecast), and the 22:00 reminder all ship and run on-device. Export and import of the data are in Settings (see [ADR-0012](docs/DECISIONS/0012-export-and-import.md)). SMS import, CSV import, and biometric lock are deferred (see [ADR-0008](docs/DECISIONS/0008-ship-core-defer-rest.md)). See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the shape and [`docs/DECISIONS/`](docs/DECISIONS/) for ADRs.
 
 ## Quick start (local dev)
 
@@ -72,7 +72,7 @@ Read [`docs/PRIVACY.md`](docs/PRIVACY.md) and §2 of the PM Handoff before contr
 | `m4/pr2` | Auto-capture spending from Google Pay notifications (opt-in, best-effort). | ✅ done (ADR-0009) |
 | `m4/pr3` | Capture payments in every currency, with a GBP amount. | ✅ done (ADR-0011) |
 | `v0.4-m4` | SMS & CSV import. | ⏸ deferred (ADR-0008) |
-| `v0.5-m5` | Polish: outliers, monthly report, biometric, export. | ⏸ deferred (ADR-0008) |
+| `v0.5-m5` | Polish: outliers, monthly report, biometric, export. | ⏸ deferred (ADR-0008), except export (ADR-0012) |
 | `v0.6-m6` | Hardening: cold-start budget, internal Play track. | ⏸ deferred (ADR-0008) |
 
 ## Licence
