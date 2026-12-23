@@ -54,6 +54,13 @@ class DefaultTransactionRepository
                 id
             }
 
+        override suspend fun addOnce(
+            id: String,
+            draft: NewTransaction,
+        ) = withContext(ioDispatcher) {
+            dao.insertIfNew(draft.toEntity(id = id, createdAt = clock.now()))
+        }
+
         override suspend fun update(
             id: String,
             draft: NewTransaction,

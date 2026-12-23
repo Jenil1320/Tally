@@ -38,11 +38,12 @@ import com.tally.ui.components.TBarItem
 import com.tally.ui.components.TBottomBar
 import com.tally.ui.components.TUndoBar
 import com.tally.ui.model.label
-import com.tally.ui.screens.accounts.AccountsScreen
 import com.tally.ui.screens.add.DeletedPayment
 import com.tally.ui.screens.add.PaymentScreen
 import com.tally.ui.screens.home.HomeScreen
-import com.tally.ui.screens.report.ReportScreen
+import com.tally.ui.screens.insights.InsightsScreen
+import com.tally.ui.screens.recurring.AutoDebitScreen
+import com.tally.ui.screens.recurring.RecurringScreen
 import com.tally.ui.screens.settings.SettingsScreen
 import com.tally.ui.screens.transactions.TransactionsScreen
 import com.tally.ui.theme.LocalReduceMotion
@@ -141,11 +142,22 @@ private fun Destinations(
             )
         }
         composable<Transactions> {
-            TransactionsScreen(onTransactionClick = ::openPayment, onAddClick = { openPayment(null) })
+            TransactionsScreen(
+                onTransactionClick = ::openPayment,
+                onAddClick = { openPayment(null) },
+            )
         }
-        composable<Accounts> { AccountsScreen() }
-        composable<Report> { ReportScreen() }
+        composable<Recurring> { RecurringScreen(onOpen = { navController.navigate(AutoDebitForm(it)) { launchSingleTop = true } }) }
+        composable<Insights> {
+            InsightsScreen(onTransactionClick = ::openPayment)
+        }
         composable<Settings> { SettingsScreen(onBack = { navController.popBackStack() }) }
+        composable<AutoDebitForm> { entry ->
+            AutoDebitScreen(
+                editingId = entry.toRoute<AutoDebitForm>().id,
+                onClose = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
+            )
+        }
         // A payment rises a little as it opens, because it sits on top of the list.
         composable<Payment>(
             enterTransition = {

@@ -3,6 +3,8 @@ package com.tally.data.backup
 import com.google.common.truth.Truth.assertThat
 import com.tally.core.money.Pence
 import com.tally.core.time.FakeClock
+import com.tally.data.db.entity.AccountEntity
+import com.tally.data.db.entity.AutoDebitEntity
 import com.tally.data.db.entity.CategoryEntity
 import com.tally.data.db.entity.TransactionEntity
 import com.tally.fakes.FakeCategoryLimitStore
@@ -86,6 +88,44 @@ class DataBackupTest {
             assertThat(target.rules.learned).containsExactly("cafe zoe", "new-food")
         }
 
+    @Test fun `accounts and auto debits come back, on the account with the same name`() =
+        runTest {
+            val rent = AutoDebitEntity("d1", "Rent", 145_000, 1, "old-lloyds", "old-food", false, 20_000, 3, null, month = 12)
+            val stopped = AutoDebitEntity("d2", "Gym", 3_000, 5, "old-amex", null, false, 20_000, 4, deletedAt = 9)
+            val old =
+                Install(
+                    FakeBackupDao(
+                        categories = listOf(category("old-food", "Eating out")),
+                        transactions = listOf(row("d1-2026-1").copy(source = "AUTO_DEBIT", accountId = "old-lloyds")),
+                        accounts = listOf(AccountEntity("old-lloyds", "Lloyds", 1), AccountEntity("old-amex", "Amex", 2)),
+                        autoDebits = listOf(rent, stopped),
+                    ),
+                )
+            val target = newInstall().apply { dao.accounts = listOf(AccountEntity("new-lloyds", "lloyds", 5)) }
+
+            repeat(2) { target.backup.import(old.backup.export().json) }
+
+            assertThat(target.dao.accounts.map { it.id }).containsExactly("new-lloyds", "old-amex")
+            assertThat(target.dao.autoDebits)
+                .containsExactly(rent.copy(accountId = "new-lloyds", categoryId = "new-food"), stopped)
+            assertThat(target.dao.transactions.single().accountId).isEqualTo("new-lloyds")
+        }
+
+    @Test fun `an auto debit that cannot be right makes the file invalid`() =
+        runTest {
+            val debit = AutoDebitEntity("d1", "Rent", 145_000, 31, null, null, false, 20_000, 3, null)
+            val good = Install(FakeBackupDao(autoDebits = listOf(debit))).backup.export().json
+            val target = newInstall()
+
+            listOf(
+                good.replace("\"day\":31", "\"day\":32"),
+                good.replace("\"day\":31", "\"day\":31,\"month\":13"),
+                good.replace("\"startsOn\":20000", "\"startsOn\":99999999999"),
+                good.replace("\"amount\":145000", "\"amount\":0"),
+            ).forEach { assertThat(target.backup.import(it)).isEqualTo(ImportResult.InvalidFile) }
+            assertThat(target.dao.autoDebits).isEmpty()
+        }
+
     @Test fun `a second import of the same file adds nothing`() =
         runTest {
             val target = newInstall()
@@ -150,7 +190,7 @@ class DataBackupTest {
                 )
 
             invalid.forEach { assertThat(target.backup.import(it)).isEqualTo(ImportResult.InvalidFile) }
-            assertThat(target.backup.import(good.replace("\"version\":1", "\"version\":2"))).isEqualTo(ImportResult.FileTooNew)
+            assertThat(target.backup.import(good.replace("\"version\":3", "\"version\":4"))).isEqualTo(ImportResult.FileTooNew)
 
             assertThat(target.dao.transactions).isEmpty()
             assertThat(target.dao.categories).hasSize(1)

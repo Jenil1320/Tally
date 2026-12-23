@@ -18,7 +18,7 @@ import com.tally.ui.components.TransactionRowUi
 import com.tally.ui.model.LimitUi
 import com.tally.ui.model.comparison
 import com.tally.ui.model.limitUi
-import com.tally.ui.model.monthName
+import com.tally.ui.model.monthAndYear
 import com.tally.ui.model.toRowUi
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -78,7 +78,7 @@ internal fun homeState(
             .inMonth(today.firstOfMonth().minus(1, DateTimeUnit.MONTH))
             .filter { it.date.dayOfMonth <= today.dayOfMonth }
     return HomeUiState(
-        monthName = monthName(today),
+        monthName = monthAndYear(today),
         monthTotal = month.total(),
         sentence = comparison(month.total(), sameDays.total(), "this time last month"),
         limits =

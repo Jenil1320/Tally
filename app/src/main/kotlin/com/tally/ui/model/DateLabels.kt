@@ -1,5 +1,8 @@
 package com.tally.ui.model
 
+import com.tally.domain.insight.Grain
+import com.tally.domain.insight.Period
+import com.tally.domain.insight.PeriodUnit
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
@@ -40,8 +43,52 @@ fun dayTitle(
         today -> "Today"
         today.minus(1, DateTimeUnit.DAY) -> "Yesterday"
         else -> {
-            val weekday = date.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() }
             val year = if (date.year == today.year) "" else " ${date.year}"
-            "$weekday ${date.dayOfMonth} ${monthName(date)}$year"
+            "${weekdayName(date)} ${date.dayOfMonth} ${monthName(date)}$year"
         }
     }
+
+/** "December 2026". */
+fun monthAndYear(date: LocalDate): String = "${monthName(date)} ${date.year}"
+
+/** "Dec". */
+fun shortMonth(date: LocalDate): String = monthName(date).take(3)
+
+/** "14 Dec". */
+internal fun shortDate(date: LocalDate): String = "${date.dayOfMonth} ${shortMonth(date)}"
+
+/** "14 Dec 2026", "3 Nov to 14 Dec 2026", "28 Dec 2025 to 3 Jan 2026". */
+fun datesLabel(
+    from: LocalDate,
+    to: LocalDate,
+): String =
+    when {
+        from == to -> "${shortDate(to)} ${to.year}"
+        from.year != to.year -> "${shortDate(from)} ${from.year} to ${shortDate(to)} ${to.year}"
+        from.month == to.month -> "${from.dayOfMonth} to ${shortDate(to)} ${to.year}"
+        else -> "${shortDate(from)} to ${shortDate(to)} ${to.year}"
+    }
+
+/** What a period is called. It always has the year. */
+val Period.label: String
+    get() =
+        when (unit) {
+            PeriodUnit.Month -> monthAndYear(from)
+            PeriodUnit.Year -> from.year.toString()
+            PeriodUnit.Week, PeriodUnit.Custom -> datesLabel(from, to)
+        }
+
+/** What one part of a chart is called. */
+fun partLabel(
+    part: ClosedRange<LocalDate>,
+    grain: Grain,
+): String =
+    when (grain) {
+        Grain.Day -> "${weekdayName(part.start)} ${part.start.dayOfMonth} ${monthAndYear(part.start)}"
+        Grain.Week -> datesLabel(part.start, part.endInclusive)
+        Grain.Month -> monthAndYear(part.start)
+        Grain.Year -> part.start.year.toString()
+    }
+
+/** "Monday". */
+fun weekdayName(date: LocalDate): String = date.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() }

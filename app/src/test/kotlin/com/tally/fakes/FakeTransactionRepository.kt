@@ -62,6 +62,21 @@ class FakeTransactionRepository(
 
     override suspend fun add(draft: NewTransaction): String {
         val id = "tx${nextId++}"
+        insert(id, draft)
+        return id
+    }
+
+    override suspend fun addOnce(
+        id: String,
+        draft: NewTransaction,
+    ) {
+        if ((items.value + deleted).none { it.id == id }) insert(id, draft)
+    }
+
+    private fun insert(
+        id: String,
+        draft: NewTransaction,
+    ) {
         items.value =
             items.value +
             Transaction(
@@ -75,8 +90,8 @@ class FakeTransactionRepository(
                 source = draft.source,
                 myShare = draft.myShare,
                 original = draft.original,
+                accountId = draft.accountId,
             )
-        return id
     }
 
     override suspend fun updateCategory(

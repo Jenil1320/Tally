@@ -3,6 +3,8 @@ package com.tally.data.backup
 import com.tally.core.money.Pence
 import com.tally.core.time.Clock
 import com.tally.data.db.dao.BackupDao
+import com.tally.data.db.entity.AccountEntity
+import com.tally.data.db.entity.AutoDebitEntity
 import com.tally.data.db.entity.CategoryEntity
 import com.tally.data.db.entity.TransactionEntity
 import com.tally.di.DefaultDispatcher
@@ -71,6 +73,8 @@ class DataBackup
                     transactions = transactions.map { it.toBackup() },
                     limits = limitStore.limits.first().mapValues { (_, limit) -> limit.value },
                     merchantRules = ruleStore.rules.first(),
+                    accounts = dao.allAccounts().map { BackupAccount(it.id, it.name, it.createdAt) },
+                    autoDebits = dao.allAutoDebits().map { it.toBackup() },
                 )
             return Export(json = file.toJson(), payments = transactions.count { it.deletedAt == null })
         }
@@ -83,11 +87,26 @@ class DataBackup
             val categoryIds = file.categories.associate { it.id to if (it.id in localIds) it.id else localIdByName[it.name] ?: it.id }
             val newCategories = file.categories.filter { categoryIds.getValue(it.id) !in localIds }
 
+            // The same bank typed on two phones has two ids, so match on the name here too.
+            val localAccounts = dao.allAccounts()
+            val localAccountIds = localAccounts.map { it.id }.toSet()
+            val localAccountByName = localAccounts.associate { it.name.lowercase() to it.id }
+            val accountIds =
+                file.accounts.associate { account ->
+                    val known = if (account.id in localAccountIds) account.id else localAccountByName[account.name.lowercase()]
+                    account.id to (known ?: account.id)
+                }
+
             val stored = dao.allTransactions().associateBy { it.id }
             val (known, new) = file.transactions.partition { it.id in stored }
             dao.addMissing(
                 categories = newCategories.map { it.toEntity() },
-                transactions = new.map { it.toEntity(categoryId = categoryIds[it.categoryId]) },
+                accounts =
+                    file.accounts
+                        .filter { accountIds.getValue(it.id) !in localAccountIds }
+                        .map { AccountEntity(it.id, it.name, it.createdAt) },
+                autoDebits = file.autoDebits.map { it.toEntity(categoryIds[it.categoryId], accountIds[it.accountId]) },
+                transactions = new.map { it.toEntity(categoryIds[it.categoryId], accountIds[it.accountId]) },
             )
             addSettings(file, categoryIds)
 
@@ -137,22 +156,34 @@ private fun TransactionEntity.toBackup() =
         originalAmount = originalAmount,
         originalCurrency = originalCurrency,
         gbpRate = gbpRate,
+        accountId = accountId,
     )
 
-private fun BackupTransaction.toEntity(categoryId: String?) =
-    TransactionEntity(
-        id = id,
-        amount = amount,
-        merchant = merchant,
-        note = note,
-        categoryId = categoryId,
-        occurredAt = occurredAt,
-        createdAt = createdAt,
-        source = source,
-        smsRaw = null,
-        deletedAt = deletedAt,
-        myShare = myShare,
-        originalAmount = originalAmount,
-        originalCurrency = originalCurrency,
-        gbpRate = gbpRate,
-    )
+private fun BackupTransaction.toEntity(
+    categoryId: String?,
+    accountId: String?,
+) = TransactionEntity(
+    id = id,
+    amount = amount,
+    merchant = merchant,
+    note = note,
+    categoryId = categoryId,
+    occurredAt = occurredAt,
+    createdAt = createdAt,
+    source = source,
+    smsRaw = null,
+    deletedAt = deletedAt,
+    myShare = myShare,
+    originalAmount = originalAmount,
+    originalCurrency = originalCurrency,
+    gbpRate = gbpRate,
+    accountId = accountId,
+)
+
+private fun AutoDebitEntity.toBackup() =
+    BackupAutoDebit(id, name, amount, day, accountId, categoryId, paysCard, startsOn, createdAt, deletedAt, month)
+
+private fun BackupAutoDebit.toEntity(
+    categoryId: String?,
+    accountId: String?,
+) = AutoDebitEntity(id, name, amount, day, accountId, categoryId, paysCard, startsOn, createdAt, deletedAt, month)

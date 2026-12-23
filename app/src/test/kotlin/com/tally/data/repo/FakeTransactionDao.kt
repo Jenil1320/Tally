@@ -27,6 +27,10 @@ class FakeTransactionDao : TransactionDao {
         rows.value = rows.value + transaction
     }
 
+    override suspend fun insertIfNew(transaction: TransactionEntity) {
+        if (rows.value.none { it.id == transaction.id }) insert(transaction)
+    }
+
     override suspend fun update(transaction: TransactionEntity) {
         rows.value = rows.value.map { if (it.id == transaction.id) transaction else it }
     }

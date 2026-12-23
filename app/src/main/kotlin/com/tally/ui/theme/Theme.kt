@@ -9,6 +9,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 
 /**
@@ -40,6 +42,19 @@ fun TallyTheme(
             content = content,
         )
     }
+}
+
+/**
+ * [TallyTheme] in the colours the user chose in Settings. Draws nothing until the
+ * choice is read, so the app never opens in one theme and jumps to the other.
+ */
+@Composable
+fun ChosenTheme(
+    preferences: ThemePreferences,
+    content: @Composable () -> Unit,
+) {
+    val choice by preferences.choice.collectAsState(initial = null)
+    choice?.let { TallyTheme(dark = it.isDark(phoneIsDark = isSystemInDarkTheme()), content = content) }
 }
 
 /**

@@ -41,6 +41,12 @@ data class TallyColors(
     // Limit rings, switches and the selected choice.
     val gauge: Color,
     val onGauge: Color,
+    // Charts: the figures of this period, the period before it, and a change upwards.
+    val chart: Color,
+    val chartEarlier: Color,
+    val chartUp: Color,
+    // One hue in four steps, from few to many.
+    val heat: List<Color>,
     val categories: List<Tone>,
 ) {
     /** The tone for a category's stored colour index. It never changes for a category. */
@@ -75,6 +81,10 @@ val lightColors =
         badTint = Color(0xFFFBE6E4),
         gauge = Color(0xFF12473A),
         onGauge = Color(0xFFFFFFFF),
+        chart = Color(0xFF0F7F58),
+        chartEarlier = Color(0xFF868D88),
+        chartUp = Color(0xFFB04B08),
+        heat = listOf(Color(0xFF8CC0A8), Color(0xFF5FA586), Color(0xFF2F8A66), Color(0xFF0F6B4A)),
         categories =
             listOf(
                 tone(0xFF27714A, 0xFFE4F3EA),
@@ -107,6 +117,10 @@ val darkColors =
         badTint = Color(0xFF4A2320),
         gauge = Color(0xFFE7ECE9),
         onGauge = Color(0xFF1E211F),
+        chart = Color(0xFF5598E7),
+        chartEarlier = Color(0xFF8A928D),
+        chartUp = Color(0xFFD9822B),
+        heat = listOf(Color(0xFF35568A), Color(0xFF4574B5), Color(0xFF5B96DF), Color(0xFF94C2F7)),
         categories =
             listOf(
                 tone(0xFF4FB889, 0xFF1F3B2E),

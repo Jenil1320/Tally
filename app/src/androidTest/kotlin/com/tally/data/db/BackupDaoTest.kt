@@ -57,8 +57,8 @@ class BackupDaoTest {
     @Test
     fun addsNewRowsAndKeepsStoredOnes() =
         runTest {
-            dao.addMissing(listOf(food), listOf(row("a", amount = 100)))
-            dao.addMissing(listOf(food.copy(name = "Changed")), listOf(row("a", amount = 999), row("b")))
+            dao.addMissing(listOf(food), emptyList(), emptyList(), listOf(row("a", amount = 100)))
+            dao.addMissing(listOf(food.copy(name = "Changed")), emptyList(), emptyList(), listOf(row("a", amount = 999), row("b")))
 
             assertThat(dao.allTransactions()).containsExactly(row("a", amount = 100), row("b"))
             assertThat(dao.allCategories()).containsExactly(food)
@@ -67,7 +67,8 @@ class BackupDaoTest {
     @Test
     fun anErrorAddsNothing() =
         runTest {
-            val failure = runCatching { dao.addMissing(listOf(food), listOf(row("a"), row("b", categoryId = "missing"))) }
+            val failure =
+                runCatching { dao.addMissing(listOf(food), emptyList(), emptyList(), listOf(row("a"), row("b", categoryId = "missing"))) }
 
             assertThat(failure.exceptionOrNull()).isInstanceOf(SQLiteConstraintException::class.java)
             assertThat(dao.allTransactions()).isEmpty()

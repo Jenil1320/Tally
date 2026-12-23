@@ -1,14 +1,18 @@
 package com.tally
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import com.tally.ui.navigation.TallyAppScaffold
+import com.tally.ui.theme.ChosenTheme
 import com.tally.ui.theme.TallyTheme
 import com.tally.ui.theme.ThemePreferences
 import com.tally.work.CaptureNotifier
@@ -44,13 +48,21 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val editId by editTransactionId
-            TallyTheme {
+            ChosenTheme(preferences = themePreferences) {
+                val dark = TallyTheme.colors.isDark
+                LaunchedEffect(dark) { matchSystemBars(dark) }
                 TallyAppScaffold(
                     openEditTransactionId = editId,
                     onEditConsumed = { editTransactionId.value = null },
                 )
             }
         }
+    }
+
+    /** Dark icons on the light theme and light icons on the dark one, whatever the phone itself uses. */
+    private fun matchSystemBars(dark: Boolean) {
+        val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 
     override fun onNewIntent(intent: Intent) {

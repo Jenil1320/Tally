@@ -7,30 +7,53 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
+import com.android.resources.Density
+import com.android.resources.ScreenOrientation
 import com.tally.core.money.Pence
+import com.tally.domain.insight.Period
+import com.tally.domain.insight.PeriodUnit
+import com.tally.domain.model.AutoDebit
 import com.tally.domain.model.Category
 import com.tally.domain.model.Transaction
 import com.tally.domain.model.TransactionSource
 import com.tally.ui.components.TBarItem
 import com.tally.ui.components.TBottomBar
+import com.tally.ui.components.TScreen
 import com.tally.ui.components.TSheetBody
 import com.tally.ui.components.TUndoBar
+import com.tally.ui.model.AmountPart
+import com.tally.ui.model.AmountTyping
 import com.tally.ui.model.toRowUi
 import com.tally.ui.navigation.topLevelDestinations
-import com.tally.ui.screens.accounts.AccountsContent
-import com.tally.ui.screens.accounts.accountsState
+import com.tally.ui.screens.add.AddUiState
+import com.tally.ui.screens.add.PaymentActions
+import com.tally.ui.screens.add.PaymentContent
 import com.tally.ui.screens.home.HomeActions
 import com.tally.ui.screens.home.HomeContent
 import com.tally.ui.screens.home.homeState
-import com.tally.ui.screens.report.ReportBy
-import com.tally.ui.screens.report.ReportContent
-import com.tally.ui.screens.report.ReportView
-import com.tally.ui.screens.report.reportState
+import com.tally.ui.screens.insights.DatesPicker
+import com.tally.ui.screens.insights.InsightsActions
+import com.tally.ui.screens.insights.InsightsContent
+import com.tally.ui.screens.insights.InsightsView
+import com.tally.ui.screens.insights.NumbersList
+import com.tally.ui.screens.insights.RunningChart
+import com.tally.ui.screens.insights.SpendBy
+import com.tally.ui.screens.insights.SpendFilter
+import com.tally.ui.screens.insights.insightsState
+import com.tally.ui.screens.recurring.AutoDebitActions
+import com.tally.ui.screens.recurring.AutoDebitContent
+import com.tally.ui.screens.recurring.AutoDebitUiState
+import com.tally.ui.screens.recurring.DayGrid
+import com.tally.ui.screens.recurring.RecurringContent
+import com.tally.ui.screens.recurring.YearDate
+import com.tally.ui.screens.recurring.recurringState
 import com.tally.ui.screens.settings.BackupContent
 import com.tally.ui.screens.settings.BackupUiState
 import com.tally.ui.screens.settings.CategoryLimitRow
@@ -68,14 +91,21 @@ class ScreensScreenshotTest {
         limits: Map<String, Pence> = this.limits,
     ) = homeState(transactions, sampleCategories, limits, sampleToday, TimeZone.UTC)
 
-    private fun reportOf(by: ReportBy) =
-        reportState(
-            sampleLedger,
-            sampleCategories,
-            limits,
-            ReportView(LocalDate(2026, 10, 1), sampleToday, by),
-            TimeZone.UTC,
-        )
+    private fun insightsOf(
+        by: SpendBy = SpendBy.Categories,
+        filter: SpendFilter = SpendFilter.All,
+        unit: PeriodUnit = PeriodUnit.Month,
+    ) = insightsState(
+        sampleLedger,
+        sampleCategories,
+        limits,
+        InsightsView(Period.of(unit, sampleToday), sampleToday, filter, by),
+        TimeZone.UTC,
+    )
+
+    /** Tall enough to show the whole tab without a scroll. */
+    private fun tallScreen(fontScale: Float = 1f) =
+        paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(screenHeight = if (fontScale > 1f) 9_000 else 6_800, fontScale = fontScale))
 
     /** [selected] is null for a screen without the bottom bar. */
     private fun inBothThemes(
@@ -85,6 +115,16 @@ class ScreensScreenshotTest {
         paparazzi.snapshot(name = "light") { Frame(selected, dark = false, content = content) }
         paparazzi.snapshot(name = "dark") { Frame(selected, dark = true, content = content) }
     }
+
+    /** The size and text of the owner's phone. */
+    private fun onItsSide() =
+        paparazzi.unsafeUpdateConfig(
+            DeviceConfig.PIXEL_6.copy(
+                orientation = ScreenOrientation.LANDSCAPE,
+                density = Density.create(356),
+                fontScale = 1.15f,
+            ),
+        )
 
     private fun largestText() = paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(fontScale = 2f))
 
@@ -133,23 +173,144 @@ class ScreensScreenshotTest {
     }
 
     @Test
-    fun accounts() = inBothThemes(selected = 2) { AccountsContent(sampleAccounts, accessGranted = true, onStartRecording = {}) }
+    fun recurring() = inBothThemes(selected = 2) { RecurringContent(sampleRecurring, onOpen = {}) }
 
     @Test
-    fun accountsNotRecording() =
-        paparazzi.snapshot { Frame(selected = 2) { AccountsContent(sampleAccounts, accessGranted = false, onStartRecording = {}) } }
+    fun recurringFirstUse() = inBothThemes(selected = 2) { RecurringContent(sampleRecurring.copy(groups = emptyList()), onOpen = {}) }
 
     @Test
-    fun reportByCategory() = inBothThemes(selected = 3) { ReportContent(reportOf(ReportBy.Categories), {}, {}, {}) }
-
-    @Test
-    fun reportByAccount() = inBothThemes(selected = 3) { ReportContent(reportOf(ReportBy.Accounts), {}, {}, {}) }
-
-    @Test
-    fun reportLargestText() {
-        paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(fontScale = 2f, screenHeight = 3600))
-        paparazzi.snapshot { Frame(selected = 3) { ReportContent(reportOf(ReportBy.Categories), {}, {}, {}) } }
+    fun recurringLargestText() {
+        largestText()
+        paparazzi.snapshot { Frame(selected = 2) { RecurringContent(sampleRecurring, onOpen = {}) } }
     }
+
+    @Test
+    fun autoDebitNew() =
+        inBothThemes(selected = null) {
+            AutoDebitContent(AutoDebitUiState(categories = sampleCategories), AutoDebitActions())
+        }
+
+    @Test
+    fun autoDebitPence() =
+        inBothThemes(selected = null) {
+            val typing = AmountTyping(AmountPart.Pence, typed = 1)
+            AutoDebitContent(AutoDebitUiState(amountPence = 1_250, typing = typing, name = "Gym", day = 5), AutoDebitActions())
+        }
+
+    /** The keypad must leave the amount and the name in view. */
+    @Test
+    fun autoDebitOnItsSide() {
+        onItsSide()
+        paparazzi.snapshot {
+            Frame(selected = null) {
+                AutoDebitContent(AutoDebitUiState(categories = sampleCategories), AutoDebitActions())
+            }
+        }
+    }
+
+    @Test
+    fun paymentOnItsSide() {
+        onItsSide()
+        paparazzi.snapshot { Frame(selected = null) { PaymentContent(AddUiState(categories = sampleCategories), PaymentActions()) } }
+    }
+
+    @Test
+    fun autoDebitSaved() = inBothThemes(selected = null) { AutoDebitContent(formOf(sampleAutoDebits.first()), AutoDebitActions()) }
+
+    @Test
+    fun autoDebitYearly() =
+        inBothThemes(selected = null) { AutoDebitContent(formOf(sampleAutoDebits[2]).copy(name = "Google Cloud 1"), AutoDebitActions()) }
+
+    @Test
+    fun autoDebitCardBill() = inBothThemes(selected = null) { AutoDebitContent(formOf(sampleAutoDebits.last()), AutoDebitActions()) }
+
+    @Test
+    fun autoDebitDay() =
+        inBothThemes(selected = null) {
+            TSheetBody(title = "Day of the month") { DayGrid(selected = 1, days = 31, onPick = {}) }
+        }
+
+    @Test
+    fun autoDebitDate() =
+        inBothThemes(selected = null) {
+            TSheetBody(title = "Date each year") { YearDate(month = 12, day = 20, onMonth = {}, onDay = {}, onDone = {}) }
+        }
+
+    private fun formOf(debit: AutoDebit) =
+        AutoDebitUiState(
+            amountPence = debit.amount.value,
+            name = debit.name,
+            day = debit.day,
+            month = debit.month,
+            yearly = debit.month != null,
+            categoryId = debit.categoryId,
+            paysCard = debit.paysCard,
+            categories = sampleCategories,
+            saved = debit,
+        )
+
+    @Test
+    fun homeNotRecording() {
+        paparazzi.snapshot { Frame(selected = 0) { HomeContent(homeOf(), accessGranted = false, actions = HomeActions()) } }
+    }
+
+    @Test
+    fun insights() = inBothThemes(selected = 3) { InsightsContent(insightsOf(), InsightsActions()) }
+
+    @Test
+    fun insightsWhole() {
+        tallScreen()
+        inBothThemes(selected = 3) { InsightsContent(insightsOf(filter = SpendFilter.WithoutBills), InsightsActions()) }
+    }
+
+    @Test
+    fun insightsOneCategory() =
+        inBothThemes(selected = 3) { InsightsContent(insightsOf(SpendBy.Shops, SpendFilter.Of("eat")), InsightsActions()) }
+
+    @Test
+    fun insightsCustom() {
+        val period = Period(PeriodUnit.Custom, LocalDate(2026, 10, 5), LocalDate(2026, 10, 21))
+        val view = InsightsView(period, sampleToday, SpendFilter.Of(sampleCategories.take(2).map { it.id }.toSet()))
+        val state = insightsState(sampleLedger, sampleCategories, limits, view, TimeZone.UTC)
+        inBothThemes(selected = 3) { InsightsContent(state, InsightsActions()) }
+    }
+
+    @Test
+    fun insightsYear() {
+        tallScreen()
+        paparazzi.snapshot { Frame(selected = 3) { InsightsContent(insightsOf(SpendBy.Shops, unit = PeriodUnit.Year), InsightsActions()) } }
+    }
+
+    @Test
+    fun insightsLargestText() {
+        tallScreen(fontScale = 2f)
+        paparazzi.snapshot { Frame(selected = 3) { InsightsContent(insightsOf(), InsightsActions()) } }
+    }
+
+    @Test
+    fun insightsRunningTotal() =
+        inBothThemes(selected = null) {
+            val state = insightsOf(filter = SpendFilter.WithoutBills)
+            TScreen { RunningChart(checkNotNull(state.chart), selected = 11, onSelect = {}) }
+        }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Test
+    fun insightsDates() =
+        inBothThemes(selected = null) {
+            val state =
+                rememberDateRangePickerState(
+                    initialSelectedStartDateMillis = Instant.parse("2026-10-05T00:00:00Z").toEpochMilliseconds(),
+                    initialSelectedEndDateMillis = Instant.parse("2026-10-21T00:00:00Z").toEpochMilliseconds(),
+                )
+            DatesPicker(state = state)
+        }
+
+    @Test
+    fun insightsNumbers() =
+        paparazzi.snapshot {
+            Frame(selected = null) { TSheetBody(title = "Spending over time") { NumbersList(checkNotNull(insightsOf().chart)) } }
+        }
 
     @Test
     fun settings() {
@@ -246,7 +407,15 @@ internal val sampleLedger: List<Transaction> =
         add(sample(9, "Sainsbury's Local", 40_000, "gro", month = 9))
     }
 
-private val sampleAccounts = accountsState(sampleLedger, recording = true, today = sampleToday, timeZone = TimeZone.UTC)
+private val sampleAutoDebits =
+    listOf(
+        AutoDebit("d1", "Rent", Pence(145_000), 1, null, "rent", paysCard = false, startsOn = sampleToday),
+        AutoDebit("d2", "Netflix", Pence(1_299), 28, null, "ent", paysCard = false, startsOn = sampleToday),
+        AutoDebit("d3", "Google Cloud", Pence(9_600), 20, null, "ent", paysCard = false, startsOn = sampleToday, month = 12),
+        AutoDebit("d4", "Amex bill", Pence(32_000), 31, null, null, paysCard = true, startsOn = sampleToday),
+    )
+
+private val sampleRecurring = recurringState(sampleAutoDebits, sampleCategories, sampleToday)
 
 private val sampleActivity =
     sampleLedger.map { payment -> payment.toRowUi(sampleCategories.find { it.id == payment.categoryId }) }.let { rows ->

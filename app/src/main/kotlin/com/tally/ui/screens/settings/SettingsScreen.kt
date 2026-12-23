@@ -10,11 +10,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tally.core.money.Pence
+import com.tally.ui.components.TAmountInput
 import com.tally.ui.components.TButton
 import com.tally.ui.components.TButtonKind
 import com.tally.ui.components.TCard
@@ -33,8 +34,6 @@ import com.tally.ui.components.TGroup
 import com.tally.ui.components.TIconButton
 import com.tally.ui.components.TIcons
 import com.tally.ui.components.TKeypad
-import com.tally.ui.components.TNum
-import com.tally.ui.components.TNumSize
 import com.tally.ui.components.TPick
 import com.tally.ui.components.TRow
 import com.tally.ui.components.TScreen
@@ -42,6 +41,8 @@ import com.tally.ui.components.TScreenTitle
 import com.tally.ui.components.TSheet
 import com.tally.ui.components.TSwitchRow
 import com.tally.ui.components.TText
+import com.tally.ui.model.AmountKey
+import com.tally.ui.model.AmountTyping
 import com.tally.ui.model.inWords
 import com.tally.ui.model.label
 import com.tally.ui.theme.TallyTheme
@@ -192,18 +193,20 @@ internal fun ColumnScope.LimitEditor(
     onDone: (Pence?) -> Unit,
 ) {
     var pence by rememberSaveable { mutableLongStateOf(limit?.value ?: 0L) }
-    val capped = { value: Long -> value.coerceAtMost(MAX_LIMIT_PENCE) }
+    var typing by remember { mutableStateOf(AmountTyping()) }
+
+    fun press(key: AmountKey) {
+        val (amount, position) = typing.press(key, pence)
+        pence = amount
+        typing = position
+    }
     TCard {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = TallyTheme.spacing.inner, vertical = 10.dp)) {
-            TNum(amount = Pence(pence), size = TNumSize.Large)
+            TAmountInput(amount = Pence(pence), active = typing.part, onSelect = { press(AmountKey.Select(it)) })
             TText(text = "Each month", color = TallyTheme.colors.mid)
         }
     }
-    TKeypad(
-        onDigit = { pence = capped(pence * 10 + it) },
-        onDoubleZero = { pence = capped(pence * 100) },
-        onBackspace = { pence /= 10 },
-    )
+    TKeypad(onKey = ::press)
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TallyTheme.spacing.gap)) {
         if (limit != null) {
             TButton(text = "Remove", onClick = { onDone(null) }, kind = TButtonKind.Soft, modifier = Modifier.weight(1f))
@@ -211,5 +214,3 @@ internal fun ColumnScope.LimitEditor(
         TButton(text = "Save", onClick = { onDone(Pence(pence)) }, enabled = pence > 0, modifier = Modifier.weight(1f))
     }
 }
-
-private const val MAX_LIMIT_PENCE = 9_999_999_99L

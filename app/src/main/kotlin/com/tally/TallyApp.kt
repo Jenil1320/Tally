@@ -3,10 +3,13 @@ package com.tally
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.tally.core.time.Clock
 import com.tally.data.seed.DatabaseSeeder
+import com.tally.domain.autodebit.RecordAutoDebits
 import com.tally.domain.reminder.ReminderPreferences
 import com.tally.domain.reminder.ReminderScheduler
 import com.tally.domain.repo.TransactionRepository
+import com.tally.work.AutoDebitWorker
 import com.tally.work.CaptureNotifier
 import com.tally.work.ConversionWorker
 import com.tally.work.ReminderNotifier
@@ -39,6 +42,10 @@ class TallyApp : Application(), Configuration.Provider {
 
     @Inject lateinit var transactionRepository: TransactionRepository
 
+    @Inject lateinit var recordAutoDebits: RecordAutoDebits
+
+    @Inject lateinit var clock: Clock
+
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
@@ -47,6 +54,8 @@ class TallyApp : Application(), Configuration.Provider {
         CaptureNotifier.ensureChannel(this)
         applicationScope.launch {
             databaseSeeder.ensureSetup()
+            AutoDebitWorker.schedule(this@TallyApp, clock.now())
+            recordAutoDebits()
             val reminder = reminderPreferences.state.first()
             if (reminder.enabled) {
                 reminderScheduler.schedule(reminder.hour, reminder.minute)

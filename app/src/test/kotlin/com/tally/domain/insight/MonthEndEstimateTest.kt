@@ -20,6 +20,7 @@ class MonthEndEstimateTest {
     private fun tx(
         amount: Long,
         categoryId: String?,
+        source: TransactionSource = TransactionSource.MANUAL,
     ) = Transaction(
         id = "x",
         amount = Pence(amount),
@@ -28,7 +29,7 @@ class MonthEndEstimateTest {
         categoryId = categoryId,
         occurredAt = Instant.fromEpochMilliseconds(0),
         createdAt = Instant.fromEpochMilliseconds(0),
-        source = TransactionSource.MANUAL,
+        source = source,
     )
 
     private fun estimate(
@@ -47,6 +48,11 @@ class MonthEndEstimateTest {
         // Rent is paid; bills have only started.
         val thisMonth = listOf(tx(145_000, "rent"), tx(3_000, "bills"))
         assertThat(estimate(thisMonth, lastMonth)).isEqualTo(Pence(161_000))
+    }
+
+    @Test fun `an auto debit counts once, whatever its category`() {
+        val gym = tx(3_000, "food", TransactionSource.AUTO_DEBIT)
+        assertThat(estimate(listOf(gym, tx(10_000, "food")))).isEqualTo(Pence(33_000))
     }
 
     @Test fun `spending with no category is projected`() {

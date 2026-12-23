@@ -22,6 +22,7 @@ import androidx.room.PrimaryKey
  * - `originalAmount` and `originalCurrency` (schema v3) are what was charged, in
  *   the currency's minor units, for a payment that was not in GBP. `gbpRate` is
  *   the rate that gave `amount`, as exact decimal text. All null for GBP.
+ * - `accountId` (schema v4) is the account that paid. Null when it is not known.
  */
 @Entity(
     tableName = "transactions",
@@ -32,11 +33,18 @@ import androidx.room.PrimaryKey
             childColumns = ["categoryId"],
             onDelete = ForeignKey.SET_NULL,
         ),
+        ForeignKey(
+            entity = AccountEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["accountId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
     ],
     indices = [
         Index("categoryId"),
         Index("occurredAt"),
         Index("deletedAt"),
+        Index("accountId"),
     ],
 )
 data class TransactionEntity(
@@ -54,4 +62,5 @@ data class TransactionEntity(
     val originalAmount: Long? = null,
     val originalCurrency: String? = null,
     val gbpRate: String? = null,
+    val accountId: String? = null,
 )

@@ -79,7 +79,7 @@ class HomeViewModelTest {
                 tx("2026-09-30", 9_999),
             )
         assertThat(s.monthTotal).isEqualTo(Pence(6_485))
-        assertThat(s.monthName).isEqualTo("October")
+        assertThat(s.monthName).isEqualTo("October 2026")
     }
 
     @Test fun `the sentence compares with the same point last month`() {
@@ -161,7 +161,7 @@ class HomeViewModelTest {
                 viewModel.onResume()
                 var rolled = awaitItem()
                 while (rolled.monthTotal != Pence.ZERO) rolled = awaitItem()
-                assertThat(rolled.monthName).isEqualTo("November")
+                assertThat(rolled.monthName).isEqualTo("November 2026")
                 cancelAndIgnoreRemainingEvents()
             }
         }

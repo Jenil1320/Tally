@@ -28,9 +28,15 @@ interface TransactionRepository {
     /** Creates a transaction and returns its new ULID. */
     suspend fun add(draft: NewTransaction): String
 
+    /** Creates a transaction with this [id]. Does nothing if there is, or ever was, one with it. */
+    suspend fun addOnce(
+        id: String,
+        draft: NewTransaction,
+    )
+
     /**
      * Applies [draft]'s editable fields to the transaction [id], preserving its
-     * id, createdAt, smsRaw, and soft-delete state. No-op if [id] is unknown.
+     * id, createdAt, smsRaw, account, and soft-delete state. No-op if [id] is unknown.
      *
      * The original currency amount is a record of what was charged, so it is kept
      * and [NewTransaction.original] is ignored. A new GBP amount drops the stored

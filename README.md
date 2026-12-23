@@ -2,7 +2,7 @@
 
 Single-user, GBP-based Android personal expense tracker. Manual entry + opt-in SMS ingestion + 22:00 daily reminder + deterministic insights. Local-first, biometric-locked, no telemetry, observational voice.
 
-> **Status:** core complete (`v0.5.0`). Manual capture (with editable date, edit/delete/duplicate), deterministic auto-categorisation, monthly limits, a monthly Report, and the 22:00 reminder all ship and run on-device. Export and import of the data are in Settings (see [ADR-0012](docs/DECISIONS/0012-export-and-import.md)). SMS import, CSV import, and biometric lock are deferred (see [ADR-0008](docs/DECISIONS/0008-ship-core-defer-rest.md)). See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the shape and [`docs/DECISIONS/`](docs/DECISIONS/) for ADRs.
+> **Status:** core complete (`v0.5.0`). Manual capture (with editable date, edit/delete/duplicate), deterministic auto-categorisation, monthly limits, an interactive Insights dashboard, recurring payments typed by hand (see [ADR-0015](docs/DECISIONS/0015-recurring-payments.md)), and the 22:00 reminder all ship and run on-device. Export and import of the data are in Settings (see [ADR-0012](docs/DECISIONS/0012-export-and-import.md)). SMS import, CSV import, and biometric lock are deferred (see [ADR-0008](docs/DECISIONS/0008-ship-core-defer-rest.md)). See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the shape and [`docs/DECISIONS/`](docs/DECISIONS/) for ADRs.
 
 ## Quick start (local dev)
 

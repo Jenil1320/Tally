@@ -15,31 +15,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.tally.ui.model.AmountKey
 import com.tally.ui.theme.TallyTheme
 
 /**
- * The amount keypad. Digits fill in from the right as pence (tap 4, 8, 5 for
- * £4.85), so there is no decimal key and no invalid state in between. `00` is for
- * round amounts; the last key deletes a digit. The caller owns the value.
+ * The amount keypad. It types the pounds, and "." moves to the pence (see
+ * [com.tally.ui.model.AmountTyping]). The last key deletes a digit. The caller owns the value.
  */
 @Composable
 fun TKeypad(
-    onDigit: (Int) -> Unit,
-    onDoubleZero: () -> Unit,
-    onBackspace: () -> Unit,
+    onKey: (AmountKey) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(KEY_GAP)) {
         for (row in listOf(1..3, 4..6, 7..9)) {
             Row(horizontalArrangement = Arrangement.spacedBy(KEY_GAP)) {
-                row.forEach { digit -> Key(onClick = { onDigit(digit) }) { KeyText(digit.toString()) } }
+                row.forEach { digit -> Key(onClick = { onKey(AmountKey.Digit(digit)) }) { KeyText(digit.toString()) } }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(KEY_GAP)) {
-            Key(onClick = onDoubleZero) { KeyText("00") }
-            Key(onClick = { onDigit(0) }) { KeyText("0") }
-            Key(onClick = onBackspace) {
+            Key(onClick = { onKey(AmountKey.Point) }, spoken = "Pence") { KeyText(".") }
+            Key(onClick = { onKey(AmountKey.Digit(0)) }) { KeyText("0") }
+            Key(onClick = { onKey(AmountKey.Backspace) }) {
                 TIcon(icon = TIcons.Backspace, tint = TallyTheme.colors.ink, size = 24.dp, contentDescription = "Delete the last digit")
             }
         }
@@ -56,6 +55,7 @@ private fun KeyText(text: String) {
 @Composable
 private fun RowScope.Key(
     onClick: () -> Unit,
+    spoken: String? = null,
     content: @Composable () -> Unit,
 ) {
     Box(
@@ -65,7 +65,8 @@ private fun RowScope.Key(
                 .height(60.dp)
                 .clip(TallyTheme.shapes.button)
                 .background(TallyTheme.colors.card)
-                .clickable(role = Role.Button, onClick = onClick),
+                .clickable(role = Role.Button, onClick = onClick)
+                .then(if (spoken == null) Modifier else Modifier.semantics { contentDescription = spoken }),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
