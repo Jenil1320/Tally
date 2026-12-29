@@ -54,6 +54,9 @@ import com.tally.ui.screens.recurring.DayGrid
 import com.tally.ui.screens.recurring.RecurringContent
 import com.tally.ui.screens.recurring.YearDate
 import com.tally.ui.screens.recurring.recurringState
+import com.tally.ui.screens.settings.AutoBackupActions
+import com.tally.ui.screens.settings.AutoBackupContent
+import com.tally.ui.screens.settings.AutoBackupUiState
 import com.tally.ui.screens.settings.BackupContent
 import com.tally.ui.screens.settings.BackupUiState
 import com.tally.ui.screens.settings.CategoryLimitRow
@@ -335,6 +338,26 @@ class ScreensScreenshotTest {
             TSheetBody(title = "Export or import data") {
                 BackupContent(state = BackupUiState(message = "Saved 39 payments."), onExport = {}, onImport = {})
             }
+        }
+
+    @Test
+    fun autoBackupOff() =
+        inBothThemes(selected = null) {
+            TSheetBody(title = "Automatic backup") { AutoBackupContent(AutoBackupUiState(loaded = true), AutoBackupActions()) }
+        }
+
+    @Test
+    fun autoBackupOn() =
+        inBothThemes(selected = null) {
+            val state = AutoBackupUiState(loaded = true, lastBackup = "Today, 03:00")
+            TSheetBody(title = "Automatic backup") { AutoBackupContent(state, AutoBackupActions()) }
+        }
+
+    @Test
+    fun backupSheetLocked() =
+        inBothThemes(selected = null) {
+            val state = BackupUiState(message = "Type the password of this backup.", locked = "file")
+            TSheetBody(title = "Export or import data") { BackupContent(state = state, onExport = {}, onImport = {}) }
         }
 
     @Test

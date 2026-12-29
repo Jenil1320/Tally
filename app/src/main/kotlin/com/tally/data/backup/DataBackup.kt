@@ -15,10 +15,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
-/** An export ready to save. [payments] leaves out deleted ones. */
+/** An export ready to save. [payments] leaves out deleted ones, and [rows] counts them too. */
 data class Export(
     val json: String,
     val payments: Int,
+    val rows: Int,
 )
 
 /** What an import did. The counts leave out payments that the file itself holds as deleted. */
@@ -76,7 +77,7 @@ class DataBackup
                     accounts = dao.allAccounts().map { BackupAccount(it.id, it.name, it.createdAt) },
                     autoDebits = dao.allAutoDebits().map { it.toBackup() },
                 )
-            return Export(json = file.toJson(), payments = transactions.count { it.deletedAt == null })
+            return Export(file.toJson(), payments = transactions.count { it.deletedAt == null }, rows = transactions.size)
         }
 
         private suspend fun add(file: BackupFile): ImportResult {

@@ -3,6 +3,8 @@ package com.tally.ui.screens.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tally.core.money.Pence
+import com.tally.data.backup.AutoBackup
+import com.tally.data.backup.AutoBackupStatus
 import com.tally.domain.insight.CategoryLimitStore
 import com.tally.domain.notify.NotificationIngestPreferences
 import com.tally.domain.reminder.ReminderPreferences
@@ -33,6 +35,7 @@ data class SettingsUiState(
     val captureEnabled: Boolean = false,
     val theme: ThemeChoice = ThemeChoice.Phone,
     val limitRows: List<CategoryLimitRow> = emptyList(),
+    val autoBackup: AutoBackupStatus = AutoBackupStatus.Off,
     val loaded: Boolean = false,
 )
 
@@ -50,6 +53,7 @@ class SettingsViewModel
         private val categoryLimitStore: CategoryLimitStore,
         private val themePreferences: ThemePreferences,
         categoryRepository: CategoryRepository,
+        autoBackup: AutoBackup,
     ) : ViewModel() {
         val uiState: StateFlow<SettingsUiState> =
             combine(
@@ -75,7 +79,8 @@ class SettingsViewModel
                         },
                     loaded = true,
                 )
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
+            }.combine(autoBackup.status) { state, backup -> state.copy(autoBackup = backup) }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
         /** Sets the monthly limit for [categoryId]. Null clears it. */
         fun setCategoryLimit(

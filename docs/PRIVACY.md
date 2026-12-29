@@ -16,7 +16,7 @@ That's it. There is no account, no sign-in, no profile, no email collection, no 
 
 ## What Tally never does
 
-- **Never sends transactions, balances, or notes off your phone.** The app makes one kind of network request: to convert a payment in another currency, it asks `api.frankfurter.dev` for the exchange rate. The request holds the currency code and the date (for example "JPY, 20 December"). It never holds the amount, the merchant or anything that identifies you. As with any web request, the service can see your IP (Internet Protocol) address. If you never pay in another currency, there is no request.
+- **Never sends transactions, balances, or notes off your phone**, unless you turn on Automatic backup. That copy is encrypted before it leaves the app (see "Backup and transfer"). The app itself makes one kind of network request: to convert a payment in another currency, it asks `api.frankfurter.dev` for the exchange rate. The request holds the currency code and the date (for example "JPY, 20 December"). It never holds the amount, the merchant or anything that identifies you. As with any web request, the service can see your IP (Internet Protocol) address. If you never pay in another currency, there is no request.
 - **Never sends the raw SMS body anywhere.** Even when Cloud Sync ships in v1.1, the `smsRaw` column is excluded from the sync payload by data class.
 - **Never ships analytics / crash-reporting SDKs.** No Firebase Analytics, Amplitude, Mixpanel, Sentry, Bugsnag, Datadog, AppsFlyer, Crashlytics, Flurry, or kin. CI greps the merged dependency tree on every PR and fails if any of them appear. See `.github/workflows/ci.yml`.
 - **Never sells, shares, or trades any data.**
@@ -28,12 +28,14 @@ That's it. There is no account, no sign-in, no profile, no email collection, no 
 |---|---|---|
 | `smsRaw` (the original SMS text) | Room column on the device | AES-256-GCM via Google Tink, keyed by a Keystore-resident DEK that cannot be exported. The transaction ULID is used as associated data, so a row whose smsRaw has been swapped fails to decrypt. |
 | Biometric prefs and reminder config | EncryptedSharedPreferences | Backed by the same Keystore. |
+| Automatic backup | The file that you pick | AES-256-GCM, with a key made from your password (PBKDF2, 600,000 rounds). The key stays in the Android Keystore. |
 | Database file | Sandboxed app storage | Android FBE (full-disk encryption inherited from the OS). |
 
 ## Backup and transfer
 
-- Auto-backup and device-to-device transfer are **disabled** for all Tally data (see `data_extraction_rules.xml` and `backup_rules.xml`).
+- Android's own backup and device-to-device transfer are **disabled** for all Tally data (see `data_extraction_rules.xml` and `backup_rules.xml`).
 - You can export your payments, recurring payments, categories, limits and learned merchant rules to one JSON (JavaScript Object Notation) file, from Settings. You pick the location in the system file picker. **The file is not encrypted**, so anyone who has it can read it. If you pick a cloud folder, the file goes to that cloud service.
+- Automatic backup is off until you turn it on in Settings. Each night it saves an **encrypted** copy over one file that you pick, for example in Google Drive. Only your password opens it. The app does not store the password and cannot reset it. The app can reach that one file and nothing else in your Google Drive. See [ADR-0016](DECISIONS/0016-automatic-backup.md).
 - Import adds such a file back. It never changes or deletes what the app already holds. See [ADR-0012](DECISIONS/0012-export-and-import.md).
 - You can wipe everything from Settings → Delete all data (double-confirmed). This clears Room, EncryptedSharedPreferences, and the Keystore DEK; an instrumented test verifies all three are gone.
 

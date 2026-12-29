@@ -64,3 +64,4 @@ elaborates.
 - [0013: New design with four tabs and two themes](0013-new-design.md)
 - [0014: Insights dashboard, and corrections to the new design](0014-insights-dashboard.md)
 - [0015: Recurring payments that the user types in](0015-recurring-payments.md)
+- [0016: An encrypted backup to Google Drive each night](0016-automatic-backup.md)

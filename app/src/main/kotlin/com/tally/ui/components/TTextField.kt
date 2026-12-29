@@ -30,6 +30,7 @@ fun TTextField(
     placeholder: String = "",
     style: TextStyle = TallyTheme.typography.row,
     alignEnd: Boolean = false,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
 ) {
     val colors = TallyTheme.colors
     val aligned = style.copy(textAlign = if (alignEnd) TextAlign.End else TextAlign.Start)
@@ -40,7 +41,7 @@ fun TTextField(
         singleLine = true,
         textStyle = aligned.copy(color = colors.ink),
         cursorBrush = SolidColor(colors.ink),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        keyboardOptions = keyboardOptions,
         decorationBox = { field ->
             Box(
                 modifier = Modifier.heightIn(min = TallyTheme.spacing.minTouchTarget),

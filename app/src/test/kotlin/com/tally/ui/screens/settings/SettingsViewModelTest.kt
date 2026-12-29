@@ -3,6 +3,7 @@ package com.tally.ui.screens.settings
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.tally.core.money.Pence
+import com.tally.data.backup.fakeAutoBackup
 import com.tally.domain.model.Category
 import com.tally.domain.reminder.ReminderState
 import com.tally.fakes.FakeCategoryLimitStore
@@ -34,6 +35,7 @@ class SettingsViewModelTest {
         FakeCategoryLimitStore(),
         FakeThemePreferences(),
         FakeCategoryRepository(),
+        fakeAutoBackup(),
     )
 
     @Test fun `enabling schedules and persists, disabling cancels`() =
@@ -48,6 +50,7 @@ class SettingsViewModelTest {
                     FakeCategoryLimitStore(),
                     FakeThemePreferences(),
                     FakeCategoryRepository(),
+                    fakeAutoBackup(),
                 )
 
             viewModel.setReminderEnabled(true)
@@ -69,6 +72,7 @@ class SettingsViewModelTest {
                     FakeCategoryLimitStore(),
                     FakeThemePreferences(),
                     FakeCategoryRepository(),
+                    fakeAutoBackup(),
                 )
             viewModel.uiState.test {
                 var state = awaitItem()
@@ -105,6 +109,7 @@ class SettingsViewModelTest {
                     FakeCategoryLimitStore(mapOf("a" to Pence(30_000))),
                     FakeThemePreferences(),
                     FakeCategoryRepository(listOf(Category("a", "Eating out", 1, true, 0), Category("b", "Bills", 4, true, 1))),
+                    fakeAutoBackup(),
                 )
             viewModel.uiState.test {
                 suspend fun until(limits: List<Pence?>) {
@@ -131,6 +136,7 @@ class SettingsViewModelTest {
                     FakeCategoryLimitStore(),
                     theme,
                     FakeCategoryRepository(),
+                    fakeAutoBackup(),
                 )
             viewModel.setTheme(ThemeChoice.Dark)
             assertThat(theme.choice.value).isEqualTo(ThemeChoice.Dark)
