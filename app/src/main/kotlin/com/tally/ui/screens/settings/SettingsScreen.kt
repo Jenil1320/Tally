@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tally.core.money.Pence
+import com.tally.data.backup.AutoBackupStatus
 import com.tally.ui.components.TAmountInput
 import com.tally.ui.components.TButton
 import com.tally.ui.components.TButtonKind
@@ -58,7 +59,7 @@ internal data class SettingsActions(
     val onThemeChange: (ThemeChoice) -> Unit = {},
 )
 
-/** Settings: the two switches, the monthly limits, the theme, and export or import. Opens from Home and goes back there. */
+/** Settings: the two switches, the monthly limits, the theme, the automatic backup, and export or import. Opens from Home and goes back there. */
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
@@ -95,6 +96,7 @@ fun SettingsScreen(
             ),
         modifier = modifier,
         backupSheet = { onDismiss -> BackupSheet(onDismiss = onDismiss) },
+        autoBackupSheet = { onDismiss -> AutoBackupSheet(onDismiss = onDismiss) },
     )
 }
 
@@ -105,10 +107,12 @@ internal fun SettingsContent(
     actions: SettingsActions,
     modifier: Modifier = Modifier,
     backupSheet: @Composable (onDismiss: () -> Unit) -> Unit = {},
+    autoBackupSheet: @Composable (onDismiss: () -> Unit) -> Unit = {},
 ) {
     var limitFor by rememberSaveable { mutableStateOf<String?>(null) }
     var choosingTheme by rememberSaveable { mutableStateOf(false) }
     var movingData by rememberSaveable { mutableStateOf(false) }
+    var backingUp by rememberSaveable { mutableStateOf(false) }
     TScreen(modifier = modifier.navigationBarsPadding()) {
         TScreenTitle(
             title = "Settings",
@@ -143,6 +147,9 @@ internal fun SettingsContent(
             TRow(title = "Theme", chevron = true, onClick = { choosingTheme = true }, onClickLabel = "Change the theme") {
                 SettingValue(text = state.theme.label, set = false)
             }
+            TRow(title = "Automatic backup", chevron = true, onClick = { backingUp = true }) {
+                SettingValue(text = state.autoBackup.label(), set = state.autoBackup is AutoBackupStatus.On)
+            }
             TRow(title = "Export or import data", chevron = true, onClick = { movingData = true })
         }
     }
@@ -155,6 +162,7 @@ internal fun SettingsContent(
         }
     }
     if (movingData) backupSheet { movingData = false }
+    if (backingUp) autoBackupSheet { backingUp = false }
     if (choosingTheme) {
         TSheet(title = "Theme", onDismiss = { choosingTheme = false }) { close ->
             ThemeList(selected = state.theme) {
@@ -164,6 +172,12 @@ internal fun SettingsContent(
         }
     }
 }
+
+private fun AutoBackupStatus.label(): String =
+    when (this) {
+        AutoBackupStatus.Off -> "Off"
+        is AutoBackupStatus.On -> if (late) "Not working" else "On"
+    }
 
 @Composable
 private fun SettingValue(

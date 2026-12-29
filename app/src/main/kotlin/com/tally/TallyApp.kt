@@ -9,7 +9,9 @@ import com.tally.domain.autodebit.RecordAutoDebits
 import com.tally.domain.reminder.ReminderPreferences
 import com.tally.domain.reminder.ReminderScheduler
 import com.tally.domain.repo.TransactionRepository
+import com.tally.work.AutoBackupWorker
 import com.tally.work.AutoDebitWorker
+import com.tally.work.BackupNotifier
 import com.tally.work.CaptureNotifier
 import com.tally.work.ConversionWorker
 import com.tally.work.ReminderNotifier
@@ -52,9 +54,11 @@ class TallyApp : Application(), Configuration.Provider {
         super.onCreate()
         ReminderNotifier.ensureChannel(this)
         CaptureNotifier.ensureChannel(this)
+        BackupNotifier.ensureChannel(this)
         applicationScope.launch {
             databaseSeeder.ensureSetup()
             AutoDebitWorker.schedule(this@TallyApp, clock.now())
+            AutoBackupWorker.schedule(this@TallyApp, clock.now())
             recordAutoDebits()
             val reminder = reminderPreferences.state.first()
             if (reminder.enabled) {

@@ -49,4 +49,5 @@ Notation) file, saved through the system file picker. An import only adds.
   the data in the app, not add to it.
 - **CSV (comma-separated values).** Rejected for now. It cannot hold categories,
   limits and rules in one file. It can be added later for spreadsheets.
-- **A password on the file.** Deferred. A forgotten password would lose the data.
+- **A password on the file.** Deferred. A forgotten password would lose the data. The automatic
+  backup has one, because it leaves the phone ([0016](0016-automatic-backup.md)).
